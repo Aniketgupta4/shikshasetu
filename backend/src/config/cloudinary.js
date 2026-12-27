@@ -1,10 +1,15 @@
 import { v2 as cloudinary } from 'cloudinary';
 
+const clean = (v) =>
+  String(v || '')
+    .trim()
+    .replace(/^['"]|['"]$/g, '');
+
 export function isCloudinaryConfigured() {
   return Boolean(
-    process.env.CLOUDINARY_CLOUD_NAME &&
-      process.env.CLOUDINARY_API_KEY &&
-      process.env.CLOUDINARY_API_SECRET
+    clean(process.env.CLOUDINARY_CLOUD_NAME) &&
+      clean(process.env.CLOUDINARY_API_KEY) &&
+      clean(process.env.CLOUDINARY_API_SECRET)
   );
 }
 
@@ -12,9 +17,9 @@ let configured = false;
 function ensureConfig() {
   if (!configured && isCloudinaryConfigured()) {
     cloudinary.config({
-      cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-      api_key: process.env.CLOUDINARY_API_KEY,
-      api_secret: process.env.CLOUDINARY_API_SECRET,
+      cloud_name: clean(process.env.CLOUDINARY_CLOUD_NAME),
+      api_key: clean(process.env.CLOUDINARY_API_KEY),
+      api_secret: clean(process.env.CLOUDINARY_API_SECRET),
       secure: true,
     });
     configured = true;
@@ -34,7 +39,16 @@ export async function uploadBufferToCloudinary({ buffer, mimeType, folder, isPri
         type: isPrivate ? 'authenticated' : 'upload',
       },
       (error, result) => {
-        if (error) return reject(error);
+        if (error) {
+          const httpCode = Number(error.http_code) || 502;
+          const wrapped = new Error(
+            httpCode === 403
+              ? 'Cloudinary rejected upload (403): API key lacks upload/create permission. Enable create permission or generate a new full-access API key in Cloudinary Console.'
+              : `Cloudinary upload failed (${httpCode}): ${error.message || 'Unknown error'}`
+          );
+          wrapped.statusCode = httpCode === 403 ? 403 : 502;
+          return reject(wrapped);
+        }
         resolve({
           publicId: result.public_id,
           secureUrl: result.secure_url,
