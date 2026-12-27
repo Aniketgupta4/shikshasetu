@@ -1,0 +1,229 @@
+import { Router } from 'express';
+import { authenticate, authorize, optionalAuth } from '../middleware/auth.js';
+import { authLimiter, admissionPublicLimiter } from '../middleware/rateLimit.js';
+import { validate } from '../middleware/validate.js';
+import { uploadSingle } from '../middleware/upload.js';
+import {
+  loginSchema,
+  registerParentSchema,
+  admissionSubmitSchema,
+  admissionStatusSchema,
+  attendanceMarkSchema,
+  attendanceEditSchema,
+  marksEntrySchema,
+  noticeSchema,
+  eventSchema,
+} from '../validators/schemas.js';
+
+import * as authCtrl from '../controllers/authController.js';
+import * as pubCtrl from '../controllers/publicController.js';
+import * as schoolCtrl from '../controllers/schoolController.js';
+import * as acadCtrl from '../controllers/academicController.js';
+import * as teacherCtrl from '../controllers/teacherController.js';
+import * as studentCtrl from '../controllers/studentController.js';
+import * as admCtrl from '../controllers/admissionController.js';
+import * as docCtrl from '../controllers/documentController.js';
+import * as attCtrl from '../controllers/attendanceController.js';
+import * as examCtrl from '../controllers/examController.js';
+import * as noticeCtrl from '../controllers/noticeController.js';
+import * as eventCtrl from '../controllers/eventController.js';
+import * as tcCtrl from '../controllers/tcController.js';
+import * as feeCtrl from '../controllers/feeController.js';
+import * as notifCtrl from '../controllers/notificationController.js';
+import * as reportCtrl from '../controllers/reportController.js';
+import * as auditCtrl from '../controllers/auditController.js';
+import * as dashCtrl from '../controllers/dashboardController.js';
+import * as cmsCtrl from '../controllers/cmsController.js';
+import * as popupCtrl from '../controllers/popupController.js';
+import * as onlineTestCtrl from '../controllers/onlineTestController.js';
+import { uploadCmsMedia } from '../config/cmsStorage.js';
+
+const router = Router();
+
+// Health check
+router.get('/health', (_req, res) => {
+  res.json({ success: true, status: 'ok', service: 'ShikshaSetu API', timestamp: new Date().toISOString() });
+});
+
+// Public Website Routes
+router.get('/public/school', pubCtrl.getPublicSchoolInfo);
+router.get('/public/faculty', pubCtrl.getPublicFaculty);
+router.get('/public/notices', pubCtrl.getPublicNotices);
+router.get('/public/events', pubCtrl.getPublicEvents);
+router.get('/public/admissions/track', admissionPublicLimiter, pubCtrl.trackPublicApplication);
+router.post('/public/contact', admissionPublicLimiter, pubCtrl.submitContactInquiry);
+
+// Auth Routes
+router.post('/auth/login', authLimiter, validate(loginSchema), authCtrl.login);
+router.post('/auth/register-parent', authLimiter, validate(registerParentSchema), authCtrl.registerParent);
+router.post('/auth/refresh', authCtrl.refresh);
+router.post('/auth/logout', authCtrl.logout);
+router.get('/auth/me', authenticate, authCtrl.me);
+router.patch('/auth/preferences', authenticate, authCtrl.updatePreferences);
+router.post('/auth/change-password', authenticate, authCtrl.changePassword);
+router.post('/auth/forgot-password', authLimiter, authCtrl.forgotPassword);
+router.post('/auth/reset-password', authLimiter, authCtrl.resetPassword);
+
+// Dashboards
+router.get('/dashboard/admin', authenticate, authorize('super_admin'), dashCtrl.getAdminDashboard);
+router.get('/dashboard/teacher', authenticate, authorize('teacher'), dashCtrl.getTeacherDashboard);
+router.get('/dashboard/parent', authenticate, authorize('parent'), dashCtrl.getParentDashboard);
+router.get('/dashboard/student', authenticate, authorize('student'), dashCtrl.getStudentDashboard);
+
+// School Profile & Settings
+router.get('/school/settings', authenticate, schoolCtrl.getSchoolSettings);
+router.put('/school/settings', authenticate, authorize('super_admin'), schoolCtrl.updateSchoolSettings);
+
+// Academics (Sessions, Classes, Sections, Subjects, Promotion)
+router.get('/academic/sessions', authenticate, acadCtrl.listSessions);
+router.post('/academic/sessions', authenticate, authorize('super_admin'), acadCtrl.createSession);
+router.put('/academic/sessions/:id', authenticate, authorize('super_admin'), acadCtrl.updateSession);
+
+router.get('/academic/classes', authenticate, acadCtrl.listClasses);
+router.post('/academic/classes', authenticate, authorize('super_admin'), acadCtrl.createClass);
+router.put('/academic/classes/:id', authenticate, authorize('super_admin'), acadCtrl.updateClass);
+
+router.get('/academic/sections', authenticate, acadCtrl.listSections);
+router.post('/academic/sections', authenticate, authorize('super_admin'), acadCtrl.createSection);
+router.put('/academic/sections/:id', authenticate, authorize('super_admin'), acadCtrl.updateSection);
+
+router.get('/academic/subjects', authenticate, acadCtrl.listSubjects);
+router.post('/academic/subjects', authenticate, authorize('super_admin'), acadCtrl.createSubject);
+router.put('/academic/subjects/:id', authenticate, authorize('super_admin'), acadCtrl.updateSubject);
+
+router.post('/academic/promote', authenticate, authorize('super_admin'), acadCtrl.promoteStudents);
+
+// Teachers
+router.get('/teachers/me/classes', authenticate, authorize('teacher'), teacherCtrl.getMyTeacherClasses);
+router.get('/teachers', authenticate, authorize('super_admin'), teacherCtrl.listTeachers);
+router.get('/teachers/:id', authenticate, authorize('super_admin'), teacherCtrl.getTeacher);
+router.post('/teachers', authenticate, authorize('super_admin'), teacherCtrl.createTeacher);
+router.put('/teachers/:id', authenticate, authorize('super_admin'), teacherCtrl.updateTeacher);
+router.put('/teachers/:id/assignments', authenticate, authorize('super_admin'), teacherCtrl.updateTeacherAssignments);
+
+// Students
+router.get('/students', authenticate, authorize('super_admin', 'teacher', 'parent', 'student'), studentCtrl.listStudents);
+router.get('/students/:id', authenticate, authorize('super_admin', 'teacher', 'parent', 'student'), studentCtrl.getStudent);
+router.get('/students/:id/pdf', authenticate, authorize('super_admin', 'teacher', 'parent', 'student'), studentCtrl.downloadStudentPdf);
+router.post('/students', authenticate, authorize('super_admin', 'teacher'), studentCtrl.createStudent);
+router.put('/students/:id', authenticate, authorize('super_admin', 'teacher'), studentCtrl.updateStudent);
+
+// Admissions (public submit supported via optionalAuth so parents can apply from public website OR logged-in portal)
+router.post('/admissions', admissionPublicLimiter, optionalAuth, validate(admissionSubmitSchema), admCtrl.createAdmission);
+router.get('/admissions', authenticate, authorize('super_admin', 'teacher', 'parent'), admCtrl.listAdmissions);
+router.get('/admissions/:id', authenticate, authorize('super_admin', 'teacher', 'parent'), admCtrl.getAdmission);
+router.put('/admissions/:id', authenticate, authorize('parent', 'super_admin'), admCtrl.updateAdmissionByParent);
+router.patch('/admissions/:id/status', authenticate, authorize('super_admin'), validate(admissionStatusSchema), admCtrl.updateAdmissionStatus);
+router.post('/admissions/:id/enroll', authenticate, authorize('super_admin'), admCtrl.enrollAdmission);
+
+// Documents (Secure private storage — never exposed publicly)
+router.post('/documents/upload', optionalAuth, uploadSingle, docCtrl.uploadDocument);
+router.get('/documents', authenticate, authorize('super_admin', 'teacher'), docCtrl.listPendingDocuments);
+router.get('/documents/:id/download', authenticate, docCtrl.downloadDocument);
+router.patch('/documents/:id/verify', authenticate, authorize('super_admin', 'teacher'), docCtrl.verifyDocument);
+router.delete('/documents/:id', authenticate, authorize('super_admin'), docCtrl.deleteDocument);
+
+// Attendance
+router.post('/attendance', authenticate, authorize('super_admin', 'teacher'), validate(attendanceMarkSchema), attCtrl.markAttendance);
+router.patch('/attendance/:id', authenticate, authorize('super_admin', 'teacher'), validate(attendanceEditSchema), attCtrl.editAttendance);
+router.get('/attendance', authenticate, attCtrl.getAttendanceRecords);
+router.get('/attendance/analytics', authenticate, authorize('super_admin', 'teacher'), attCtrl.getAttendanceAnalytics);
+
+// Examinations, Marks & Results
+router.get('/exams', authenticate, examCtrl.listExams);
+router.post('/exams', authenticate, authorize('super_admin'), examCtrl.createExam);
+router.get('/exams/:examId/subjects', authenticate, authorize('super_admin', 'teacher'), examCtrl.getExamSubjects);
+router.post('/exams/:examId/subjects', authenticate, authorize('super_admin'), examCtrl.addExamSubject);
+router.get('/marks', authenticate, authorize('super_admin', 'teacher'), examCtrl.getMarksForSubject);
+router.post('/marks', authenticate, authorize('super_admin', 'teacher'), validate(marksEntrySchema), examCtrl.saveMarks);
+router.post('/exams/:examId/approve-marks', authenticate, authorize('super_admin'), examCtrl.approveExamMarks);
+router.post('/exams/:examId/publish', authenticate, authorize('super_admin'), examCtrl.publishExamResults);
+router.get('/results', authenticate, examCtrl.listResults);
+router.get('/results/:resultId/pdf', authenticate, examCtrl.downloadReportCardPdf);
+
+// Notices
+router.get('/notices', authenticate, noticeCtrl.listNotices);
+router.post('/notices', authenticate, authorize('super_admin', 'teacher'), uploadSingle, noticeCtrl.createNotice);
+router.put('/notices/:id', authenticate, authorize('super_admin', 'teacher'), noticeCtrl.updateNotice);
+router.delete('/notices/:id', authenticate, authorize('super_admin', 'teacher'), noticeCtrl.deleteNotice);
+router.get('/notices/:id/attachment', authenticate, noticeCtrl.downloadNoticeAttachment);
+
+// Calendar & Events
+router.get('/events', authenticate, eventCtrl.listEvents);
+router.post('/events', authenticate, authorize('super_admin'), validate(eventSchema), eventCtrl.createEvent);
+router.put('/events/:id', authenticate, authorize('super_admin'), eventCtrl.updateEvent);
+router.delete('/events/:id', authenticate, authorize('super_admin'), eventCtrl.deleteEvent);
+
+// Transfer Certificates
+router.get('/tcs', authenticate, tcCtrl.listTcs);
+router.post('/tcs', authenticate, authorize('super_admin', 'parent'), tcCtrl.requestTc);
+router.patch('/tcs/:id/status', authenticate, authorize('super_admin'), tcCtrl.updateTcStatus);
+router.get('/tcs/:id/pdf', authenticate, tcCtrl.downloadTcPdf);
+
+// Optional Fee Module (Disabled by default)
+router.get('/fees', authenticate, authorize('super_admin'), feeCtrl.listFees);
+router.post('/fees', authenticate, authorize('super_admin'), feeCtrl.createFeeRecord);
+router.post('/fees/:id/pay', authenticate, authorize('super_admin'), feeCtrl.recordFeePayment);
+
+// Notifications
+router.get('/notifications', authenticate, notifCtrl.listNotifications);
+router.patch('/notifications/read-all', authenticate, notifCtrl.markAllRead);
+router.patch('/notifications/:id/read', authenticate, notifCtrl.markRead);
+
+// Reports (PDF & Excel)
+router.get('/reports/:type/export', authenticate, authorize('super_admin', 'teacher'), reportCtrl.exportReport);
+
+// Online Examinations & Test Portal
+router.get('/online-tests', authenticate, onlineTestCtrl.listOnlineTests);
+router.get('/online-tests/my-results', authenticate, authorize('student', 'parent'), onlineTestCtrl.listMyPublishedResults);
+router.post('/online-tests', authenticate, authorize('super_admin', 'teacher'), onlineTestCtrl.createOnlineTest);
+router.put('/online-tests/:id', authenticate, authorize('super_admin', 'teacher'), onlineTestCtrl.updateOnlineTest);
+router.delete('/online-tests/:id', authenticate, authorize('super_admin'), onlineTestCtrl.deleteOnlineTest);
+router.post('/online-tests/:id/start', authenticate, authorize('student'), onlineTestCtrl.startTestAttempt);
+router.put('/online-tests/attempts/:attemptId/save', authenticate, authorize('student'), onlineTestCtrl.saveAttemptAnswers);
+router.post('/online-tests/attempts/:attemptId/submit', authenticate, authorize('student'), onlineTestCtrl.submitTestAttempt);
+router.get('/online-tests/:id/attempts', authenticate, authorize('super_admin', 'teacher'), onlineTestCtrl.listTestAttempts);
+router.patch('/online-tests/attempts/:attemptId/evaluate', authenticate, authorize('super_admin', 'teacher'), onlineTestCtrl.evaluateAttempt);
+router.post('/online-tests/:id/publish-results', authenticate, authorize('super_admin', 'teacher'), onlineTestCtrl.publishTestResults);
+router.get('/online-tests/attempts/:attemptId/pdf', authenticate, onlineTestCtrl.downloadAttemptPdf);
+
+// Audit Logs
+router.get('/audit-logs', authenticate, authorize('super_admin'), auditCtrl.listAuditLogs);
+
+// Website CMS (Public read + Headmaster/Super Admin write)
+router.get('/cms/public', cmsCtrl.getPublicCmsPayload);
+router.get('/cms/notifications/active', popupCtrl.getActivePublicPopups);
+router.get('/cms/popups', authenticate, authorize('super_admin'), popupCtrl.listAllPopups);
+router.post('/cms/popups', authenticate, authorize('super_admin'), popupCtrl.createPopup);
+router.put('/cms/popups/:id', authenticate, authorize('super_admin'), popupCtrl.updatePopup);
+router.delete('/cms/popups/:id', authenticate, authorize('super_admin'), popupCtrl.deletePopup);
+router.get('/cms/media/:id', cmsCtrl.serveCmsAsset);
+router.get('/cms/overview', authenticate, authorize('super_admin'), cmsCtrl.getCmsOverview);
+router.get('/cms/media', authenticate, authorize('super_admin'), cmsCtrl.listMediaAssets);
+router.post('/cms/media', authenticate, authorize('super_admin'), uploadCmsMedia, cmsCtrl.uploadCmsAsset);
+router.delete('/cms/media/:id', authenticate, authorize('super_admin'), cmsCtrl.deleteMediaAsset);
+
+router.get('/cms/homepage', authenticate, authorize('super_admin'), cmsCtrl.homepageHandlers.get);
+router.put('/cms/homepage', authenticate, authorize('super_admin'), cmsCtrl.homepageHandlers.upsert);
+router.get('/cms/principal', authenticate, authorize('super_admin'), cmsCtrl.principalHandlers.get);
+router.put('/cms/principal', authenticate, authorize('super_admin'), cmsCtrl.principalHandlers.upsert);
+router.get('/cms/footer', authenticate, authorize('super_admin'), cmsCtrl.footerHandlers.get);
+router.put('/cms/footer', authenticate, authorize('super_admin'), cmsCtrl.footerHandlers.upsert);
+router.get('/cms/contact', authenticate, authorize('super_admin'), cmsCtrl.contactHandlers.get);
+router.put('/cms/contact', authenticate, authorize('super_admin'), cmsCtrl.contactHandlers.upsert);
+
+for (const [slug, h] of [
+  ['banners', cmsCtrl.heroHandlers],
+  ['facilities', cmsCtrl.facilityHandlers],
+  ['faculty', cmsCtrl.facultyHandlers],
+  ['gallery', cmsCtrl.galleryHandlers],
+  ['achievements', cmsCtrl.achievementHandlers],
+  ['navigation', cmsCtrl.navigationHandlers],
+]) {
+  router.get(`/cms/${slug}`, authenticate, authorize('super_admin'), h.list);
+  router.post(`/cms/${slug}`, authenticate, authorize('super_admin'), h.create);
+  router.put(`/cms/${slug}/:id`, authenticate, authorize('super_admin'), h.update);
+  router.delete(`/cms/${slug}/:id`, authenticate, authorize('super_admin'), h.remove);
+}
+
+export default router;

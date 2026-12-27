@@ -1,0 +1,11 @@
+node_modules/
+dist/
+build/
+.env
+backend/uploads/private/*
+!backend/uploads/private/.gitkeep
+backend/uploads/cms/*
+!backend/uploads/cms/.gitkeep
+*.log
+.DS_Store
+coverage/

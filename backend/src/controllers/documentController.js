@@ -1,0 +1,203 @@
+import fs from 'fs';
+import { StudentDocument, AdmissionApplication, Student, School } from '../models/index.js';
+import { savePrivateFile, resolvePrivateFilePath, deletePrivateFile } from '../config/storage.js';
+import { getSignedPrivateUrl } from '../config/cloudinary.js';
+import { verifyUploadedFileBuffer } from '../middleware/upload.js';
+import { ApiError } from '../utils/ApiError.js';
+import { sendSuccess } from '../utils/ApiResponse.js';
+import { asyncHandler } from '../utils/asyncHandler.js';
+import { logAudit } from '../utils/audit.js';
+import { teacherHasSectionAccess, isParentLinkedToStudent } from '../middleware/auth.js';
+
+export const uploadDocument = asyncHandler(async (req, res) => {
+  verifyUploadedFileBuffer(req.file);
+
+  const { admissionApplicationId, studentId, documentType, applicationCode, mobileNumber } = req.body;
+  if (!documentType) throw new ApiError(400, 'Document type is required.');
+
+  let targetSchoolId = req.schoolId;
+  let linkedApp = null;
+  let linkedStudent = null;
+
+  if (admissionApplicationId) {
+    linkedApp = await AdmissionApplication.findById(admissionApplicationId);
+    if (!linkedApp) throw new ApiError(404, 'Admission application not found.');
+
+    if (req.user) {
+      if (req.user.role === 'parent' && String(linkedApp.parentUserId) !== String(req.user._id)) {
+        throw new ApiError(403, 'You may only upload documents for your own application.');
+      }
+      targetSchoolId = req.schoolId;
+    } else {
+      // Allow immediate upload right after public admission submission by matching applicationCode + mobileNumber
+      if (
+        !applicationCode ||
+        !mobileNumber ||
+        linkedApp.applicationId !== String(applicationCode).trim() ||
+        linkedApp.mobileNumber !== String(mobileNumber).trim()
+      ) {
+        throw new ApiError(401, 'Authentication or matching application credentials required to upload documents.');
+      }
+      targetSchoolId = linkedApp.schoolId;
+    }
+  } else if (studentId) {
+    if (!req.user) throw new ApiError(401, 'Authentication required.');
+    linkedStudent = await Student.findOne({ _id: studentId, schoolId: req.schoolId });
+    if (!linkedStudent) throw new ApiError(404, 'Student not found.');
+    if (req.user.role === 'teacher' && !teacherHasSectionAccess(req.teacherProfile, linkedStudent.classId, linkedStudent.sectionId)) {
+      throw new ApiError(403, 'Not authorized for this student.');
+    }
+    if (req.user.role === 'parent' && !isParentLinkedToStudent(req.user, req.parentProfile, linkedStudent)) {
+      throw new ApiError(403, 'Not authorized for this student.');
+    }
+  } else {
+    throw new ApiError(400, 'Either admissionApplicationId or studentId is required.');
+  }
+
+  const saved = await savePrivateFile({
+    buffer: req.file.buffer,
+    mimeType: req.file.mimetype,
+    schoolId: targetSchoolId,
+  });
+
+  const doc = await StudentDocument.create({
+    schoolId: targetSchoolId,
+    admissionApplicationId: linkedApp?._id || null,
+    studentId: linkedStudent?._id || linkedApp?.enrolledStudentId || null,
+    uploadedBy: req.user?._id || null,
+    documentType,
+    originalName: req.file.originalname.slice(0, 120),
+    mimeType: req.file.mimetype,
+    sizeBytes: req.file.size,
+    storageDriver: saved.storageDriver,
+    storageKey: saved.storageKey,
+    verificationStatus: 'Pending',
+  });
+
+  if (linkedStudent && documentType === 'student_photo') {
+    linkedStudent.photoDocumentId = doc._id;
+    await linkedStudent.save();
+  }
+
+  const sanitized = doc.toObject();
+  delete sanitized.storageKey;
+  return sendSuccess(res, sanitized, 'Document uploaded securely.', 201);
+});
+
+export const downloadDocument = asyncHandler(async (req, res) => {
+  const doc = await StudentDocument.findOne({ _id: req.params.id, schoolId: req.schoolId });
+  if (!doc) throw new ApiError(404, 'Document not found.');
+
+  // Strict server-side authorization before streaming private file
+  if (req.user.role === 'parent') {
+    let allowed = false;
+    if (doc.admissionApplicationId) {
+      const app = await AdmissionApplication.findById(doc.admissionApplicationId).select('parentUserId').lean();
+      if (app && String(app.parentUserId) === String(req.user._id)) allowed = true;
+    }
+    if (!allowed && doc.studentId) {
+      const stu = await Student.findById(doc.studentId).select('parentUserId').lean();
+      if (stu && isParentLinkedToStudent(req.user, req.parentProfile, stu)) allowed = true;
+    }
+    if (!allowed) throw new ApiError(403, 'You are not authorized to access this document.');
+  } else if (req.user.role === 'student') {
+    const stu = doc.studentId ? await Student.findById(doc.studentId).select('userId').lean() : null;
+    if (!stu || String(stu.userId) !== String(req.user._id)) {
+      throw new ApiError(403, 'You are not authorized to access this document.');
+    }
+  } else if (req.user.role === 'teacher') {
+    if (doc.studentId) {
+      const stu = await Student.findById(doc.studentId).select('classId sectionId').lean();
+      if (stu && !teacherHasSectionAccess(req.teacherProfile, stu.classId, stu.sectionId)) {
+        throw new ApiError(403, 'Not authorized to view this student\'s document.');
+      }
+    }
+  }
+
+  if (doc.storageDriver === 'cloudinary') {
+    const signedUrl = getSignedPrivateUrl({
+      publicId: doc.storageKey,
+      resourceType: doc.mimeType === 'application/pdf' ? 'raw' : 'image',
+    });
+    const upstream = await fetch(signedUrl);
+    if (!upstream.ok) throw new ApiError(502, 'Failed to fetch private document from Cloudinary.');
+    const buf = Buffer.from(await upstream.arrayBuffer());
+    res.setHeader('Content-Type', doc.mimeType);
+    res.setHeader('Content-Disposition', `inline; filename="${doc.originalName.replace(/[^a-zA-Z0-9._-]/g, '_')}"`);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    return res.send(buf);
+  }
+
+  const fullPath = resolvePrivateFilePath(doc.storageKey);
+  if (!fs.existsSync(fullPath)) {
+    throw new ApiError(404, 'Stored file not found on server.');
+  }
+
+  res.setHeader('Content-Type', doc.mimeType);
+  res.setHeader('Content-Disposition', `inline; filename="${doc.originalName.replace(/[^a-zA-Z0-9._-]/g, '_')}"`);
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  return fs.createReadStream(fullPath).pipe(res);
+});
+
+export const verifyDocument = asyncHandler(async (req, res) => {
+  const { verificationStatus, verificationRemarks } = req.body;
+  if (!['Pending', 'Verified', 'Rejected'].includes(verificationStatus)) {
+    throw new ApiError(400, 'Invalid verification status.');
+  }
+
+  const doc = await StudentDocument.findOne({ _id: req.params.id, schoolId: req.schoolId });
+  if (!doc) throw new ApiError(404, 'Document not found.');
+
+  if (req.user.role === 'teacher' && doc.studentId) {
+    const stu = await Student.findById(doc.studentId).select('classId sectionId').lean();
+    if (stu && !teacherHasSectionAccess(req.teacherProfile, stu.classId, stu.sectionId)) {
+      throw new ApiError(403, 'Not authorized to verify this student\'s document.');
+    }
+  }
+
+  doc.verificationStatus = verificationStatus;
+  doc.verificationRemarks = verificationRemarks || '';
+  doc.verifiedBy = req.user._id;
+  doc.verifiedAt = new Date();
+  await doc.save();
+
+  await logAudit({
+    req,
+    action: `DOCUMENT_${verificationStatus.toUpperCase()}`,
+    entityType: 'StudentDocument',
+    entityId: doc._id,
+    details: { documentType: doc.documentType, remarks: verificationRemarks },
+  });
+
+  const out = doc.toObject();
+  delete out.storageKey;
+  return sendSuccess(res, out, `Document marked as ${verificationStatus}.`);
+});
+
+export const listPendingDocuments = asyncHandler(async (req, res) => {
+  const filter = { schoolId: req.schoolId };
+  if (req.query.status) filter.verificationStatus = req.query.status;
+  if (req.user.role === 'teacher') {
+    const sections = (req.teacherProfile?.assignments || []).map((a) => a.sectionId);
+    const students = await Student.find({ schoolId: req.schoolId, sectionId: { $in: sections } }).select('_id').lean();
+    filter.studentId = { $in: students.map((s) => s._id) };
+  }
+  const docs = await StudentDocument.find(filter)
+    .populate('studentId', 'fullName studentId classId sectionId')
+    .populate('admissionApplicationId', 'applicationId studentName status')
+    .select('-storageKey')
+    .sort({ createdAt: -1 })
+    .limit(100)
+    .lean();
+  return sendSuccess(res, docs);
+});
+
+export const deleteDocument = asyncHandler(async (req, res) => {
+  const doc = await StudentDocument.findOne({ _id: req.params.id, schoolId: req.schoolId });
+  if (!doc) throw new ApiError(404, 'Document not found.');
+  await deletePrivateFile(doc.storageKey, doc.storageDriver, doc.mimeType);
+  await doc.deleteOne();
+  return sendSuccess(res, null, 'Document deleted.');
+});

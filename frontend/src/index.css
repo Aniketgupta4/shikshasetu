@@ -1,0 +1,195 @@
+@import "tailwindcss";
+
+@theme {
+  /* White & Orange Primary Theme + Dark Navy Readable Text */
+  --color-orange-700: #C2410C;
+  --color-orange-600: #EA580C;
+  --color-orange-500: #F97316;
+  --color-orange-400: #FB923C;
+  --color-orange-200: #FED7AA;
+  --color-orange-100: #FFEDD5;
+  --color-orange-50:  #FFF7ED;
+
+  /* Dark Navy / Charcoal for Headings, Topbar & Footer */
+  --color-navy-950: #071324;
+  --color-navy-900: #0B1F3A;
+  --color-navy-800: #132D52;
+  --color-navy-700: #1E4172;
+
+  /* Backward-compatible semantic tokens mapped to White + Orange */
+  --color-saffron-600: #C2410C;
+  --color-saffron-500: #EA580C;
+  --color-saffron-100: #FFEDD5;
+  --color-saffron-50:  #FFF7ED;
+  --color-portal-blue: #EA580C;
+  --color-portal-sky:  #FFF7ED;
+  --color-portal-accent: #EA580C;
+
+  --font-sans: "Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    overflow-x: clip;
+  }
+  body {
+    font-family: var(--font-sans);
+    background-color: #FFFFFF;
+    color: #0F172A;
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+/* Soft orange glow card inspired by the reference screenshot */
+.ref-highlight-frame {
+  background: linear-gradient(135deg, #FFF7ED 0%, #FFFFFF 45%, #FFEDD5 100%);
+  border: 1.5px solid #FDBA74;
+  box-shadow: 0 20px 45px -16px rgba(234, 88, 12, 0.22), 0 4px 14px rgba(11, 31, 58, 0.06);
+}
+
+/* Subtle grid texture for dark navy footer (matches screenshot 8) */
+.footer-grid-bg {
+  background-color: #071324;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 42px 42px;
+}
+
+/* Hero image soft fade into pure white left panel (matches screenshot 1) */
+.hero-fade-overlay {
+  background: linear-gradient(
+    90deg,
+    #FFFFFF 0%,
+    rgba(255, 255, 255, 0.96) 36%,
+    rgba(255, 255, 255, 0.65) 56%,
+    rgba(255, 255, 255, 0.08) 82%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+@media (max-width: 1023px) {
+  .hero-fade-overlay {
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.92) 0%,
+      rgba(255, 255, 255, 0.88) 55%,
+      rgba(255, 255, 255, 0.72) 100%
+    );
+  }
+}
+
+/* Smooth Who We Are fade */
+.who-fade-overlay {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(255, 255, 255, 0.85) 40%,
+    rgba(255, 255, 255, 0.12) 72%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+/* Thin orange accent underline */
+.orange-accent-bar {
+  height: 3px;
+  background: linear-gradient(90deg, #EA580C 0%, #FB923C 65%, #FED7AA 100%);
+}
+
+/* Accessible native modal <dialog> scroll containment */
+dialog:modal {
+  overscroll-behavior: contain;
+  margin: auto;
+  border: none;
+  padding: 0;
+  background: transparent;
+  max-width: min(94vw, 760px);
+  width: 100%;
+  max-height: 92vh;
+}
+dialog::backdrop {
+  background: rgba(7, 19, 36, 0.58);
+  backdrop-filter: blur(3px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Refined Responsive Data Table */
+.ss-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  max-inline-size: 100%;
+  container-type: inline-size;
+}
+.ss-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.ss-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+}
+.ss-table th {
+  background: #FFF7ED;
+  color: #9A3412;
+  font-weight: 700;
+  font-size: 0.6875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 0.85rem 1rem;
+  text-align: left;
+  border-bottom: 1.5px solid #FED7AA;
+  white-space: nowrap;
+}
+.ss-table td {
+  padding: 0.85rem 1rem;
+  font-size: 0.84375rem;
+  color: #1E293B;
+  border-bottom: 1px solid #F1F5F9;
+  vertical-align: middle;
+}
+.ss-table tbody tr {
+  transition: background-color 140ms ease;
+}
+.ss-table tbody tr:hover td {
+  background-color: #FFFBF5;
+}
+.ss-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Safe left-gutter clearance for the fixed left-side FloatingSocialDock */
+@media (min-width: 768px) and (max-width: 1460px) {
+  .dock-safe {
+    padding-left: 4.75rem !important;
+  }
+}
+@media (min-width: 1461px) {
+  .dock-safe {
+    padding-left: 1.5rem !important;
+  }
+}
+
+/* Custom orange scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #F8FAFC;
+}
+::-webkit-scrollbar-thumb {
+  background: #FDBA74;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #EA580C;
+}
+
+@media print {
+  .no-print { display: none !important; }
+}

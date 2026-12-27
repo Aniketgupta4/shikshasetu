@@ -1,0 +1,30 @@
+import multer from 'multer';
+import { env } from '../config/env.js';
+import { matchesMagicBytes } from '../config/storage.js';
+import { ApiError } from '../utils/ApiError.js';
+
+const ALLOWED_MIMES = new Set(['application/pdf', 'image/jpeg', 'image/png']);
+const maxBytes = env.maxFileSizeMb * 1024 * 1024;
+
+const storage = multer.memoryStorage();
+
+export const uploadSingle = multer({
+  storage,
+  limits: { fileSize: maxBytes, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    if (!ALLOWED_MIMES.has(file.mimetype)) {
+      return cb(new ApiError(400, 'Invalid file type. Only PDF, JPG, and PNG files are allowed.'));
+    }
+    cb(null, true);
+  },
+}).single('file');
+
+export function verifyUploadedFileBuffer(file) {
+  if (!file) throw new ApiError(400, 'No file uploaded.');
+  if (!ALLOWED_MIMES.has(file.mimetype)) {
+    throw new ApiError(400, 'Only PDF, JPG, and PNG files are permitted.');
+  }
+  if (!matchesMagicBytes(file.buffer, file.mimetype)) {
+    throw new ApiError(400, 'File contents do not match the declared file type.');
+  }
+}

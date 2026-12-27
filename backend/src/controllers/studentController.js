@@ -1,0 +1,291 @@
+import { Student, StudentDocument, Attendance, Result, School, ParentProfile, User } from '../models/index.js';
+import { ApiError } from '../utils/ApiError.js';
+import { sendSuccess, getPagination, buildPaginationMeta } from '../utils/ApiResponse.js';
+import { asyncHandler } from '../utils/asyncHandler.js';
+import { logAudit } from '../utils/audit.js';
+import { generateStudentId, generateAdmissionNumber } from '../utils/idGenerator.js';
+import { generateStudentProfilePdf } from '../utils/pdfExcel.js';
+import { round2 } from '../utils/grading.js';
+import {
+  getTeacherAssignedSectionIds,
+  teacherHasSectionAccess,
+  isParentLinkedToStudent,
+} from '../middleware/auth.js';
+
+function assertCanReadStudent(req, student) {
+  if (req.user.role === 'super_admin') return;
+  if (req.user.role === 'teacher') {
+    if (!teacherHasSectionAccess(req.teacherProfile, student.classId?._id || student.classId, student.sectionId?._id || student.sectionId)) {
+      throw new ApiError(403, 'You are not assigned to this student\'s class/section.');
+    }
+    return;
+  }
+  if (req.user.role === 'parent') {
+    if (!isParentLinkedToStudent(req.user, req.parentProfile, student)) {
+      throw new ApiError(403, 'You may only access your linked child\'s records.');
+    }
+    return;
+  }
+  if (req.user.role === 'student') {
+    if (!student.userId || String(student.userId) !== String(req.user._id)) {
+      throw new ApiError(403, 'You may only access your own profile.');
+    }
+    return;
+  }
+  throw new ApiError(403, 'Access denied.');
+}
+
+export const listStudents = asyncHandler(async (req, res) => {
+  const { page, limit, skip } = getPagination(req.query, 20);
+  const filter = { schoolId: req.schoolId };
+
+  if (req.user.role === 'teacher') {
+    const allowedSections = getTeacherAssignedSectionIds(req.teacherProfile);
+    if (!allowedSections.length) {
+      return sendSuccess(res, [], 'Success', 200, buildPaginationMeta(0, page, limit));
+    }
+    filter.sectionId = { $in: allowedSections };
+  } else if (req.user.role === 'parent') {
+    filter.$or = [
+      { parentUserId: req.user._id },
+      { _id: { $in: req.parentProfile?.studentIds || [] } },
+    ];
+  } else if (req.user.role === 'student') {
+    filter.userId = req.user._id;
+  }
+
+  if (req.query.classId) filter.classId = req.query.classId;
+  if (req.query.sectionId) {
+    if (req.user.role === 'teacher' && !teacherHasSectionAccess(req.teacherProfile, req.query.classId, req.query.sectionId)) {
+      throw new ApiError(403, 'You are not assigned to this section.');
+    }
+    filter.sectionId = req.query.sectionId;
+  }
+  if (req.query.sessionId) filter.sessionId = req.query.sessionId;
+  if (req.query.status) filter.status = req.query.status;
+  if (req.query.stream) filter.stream = req.query.stream;
+  if (req.query.search) {
+    const regex = new RegExp(req.query.search.trim(), 'i');
+    filter.$and = (filter.$and || []).concat([
+      {
+        $or: [
+          { fullName: regex },
+          { studentId: regex },
+          { admissionNumber: regex },
+          { fatherName: regex },
+          { guardianPhone: regex },
+        ],
+      },
+    ]);
+  }
+
+  const sortField = ['fullName', 'createdAt', 'studentId', 'rollNumber'].includes(req.query.sortBy)
+    ? req.query.sortBy
+    : 'createdAt';
+  const sortDir = req.query.sortOrder === 'asc' ? 1 : -1;
+
+  const [items, total] = await Promise.all([
+    Student.find(filter)
+      .populate('classId', 'name numericLevel')
+      .populate('sectionId', 'name stream')
+      .populate('sessionId', 'name isCurrent')
+      .sort({ [sortField]: sortDir })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    Student.countDocuments(filter),
+  ]);
+
+  return sendSuccess(res, items, 'Success', 200, buildPaginationMeta(total, page, limit));
+});
+
+export const getStudent = asyncHandler(async (req, res) => {
+  const student = await Student.findOne({ _id: req.params.id, schoolId: req.schoolId })
+    .populate('classId', 'name numericLevel streams')
+    .populate('sectionId', 'name stream')
+    .populate('sessionId', 'name isCurrent')
+    .populate('academicHistory.classId', 'name')
+    .populate('academicHistory.sectionId', 'name')
+    .populate('academicHistory.sessionId', 'name')
+    .lean();
+  if (!student) throw new ApiError(404, 'Student not found.');
+  assertCanReadStudent(req, student);
+
+  const [documents, attendanceAgg, results] = await Promise.all([
+    StudentDocument.find({
+      schoolId: req.schoolId,
+      $or: [
+        { studentId: student._id },
+        ...(student.admissionApplicationId ? [{ admissionApplicationId: student.admissionApplicationId }] : []),
+      ],
+    })
+      .select('-storageKey')
+      .lean(),
+    Attendance.aggregate([
+      { $match: { schoolId: req.schoolId, studentId: student._id, subjectId: null } },
+      { $group: { _id: '$status', count: { $sum: 1 } } },
+    ]),
+    Result.find({
+      schoolId: req.schoolId,
+      studentId: student._id,
+      ...(req.user.role === 'parent' || req.user.role === 'student' ? { isPublished: true } : {}),
+    })
+      .populate('examId', 'name examType startDate')
+      .populate('sessionId', 'name')
+      .sort({ createdAt: -1 })
+      .lean(),
+  ]);
+
+  const counts = Object.fromEntries(attendanceAgg.map((a) => [a._id, a.count]));
+  const present = counts.Present || 0;
+  const absent = counts.Absent || 0;
+  const leave = counts.Leave || 0;
+  const total = present + absent + leave;
+  const attendanceSummary = {
+    total,
+    present,
+    absent,
+    leave,
+    percentage: total > 0 ? round2((present / total) * 100) : 0,
+  };
+
+  return sendSuccess(res, { student, documents, attendanceSummary, results });
+});
+
+export const createStudent = asyncHandler(async (req, res) => {
+  const {
+    fullName,
+    dateOfBirth,
+    gender,
+    fatherName,
+    motherName,
+    guardianName,
+    guardianPhone,
+    guardianEmail,
+    address,
+    classId,
+    sectionId,
+    sessionId,
+    stream,
+    rollNumber,
+    category,
+    bloodGroup,
+    previousSchool,
+    previousClass,
+    parentUserId,
+  } = req.body;
+
+  if (req.user.role === 'teacher' && !teacherHasSectionAccess(req.teacherProfile, classId, sectionId)) {
+    throw new ApiError(403, 'You can only add students to your assigned classes/sections.');
+  }
+
+  const studentId = await generateStudentId(req.schoolId);
+  const admissionNumber = await generateAdmissionNumber(req.schoolId);
+
+  const student = await Student.create({
+    schoolId: req.schoolId,
+    studentId,
+    admissionNumber,
+    fullName,
+    dateOfBirth,
+    gender,
+    fatherName,
+    motherName,
+    guardianName: guardianName || fatherName,
+    guardianPhone,
+    guardianEmail: guardianEmail || '',
+    address,
+    classId,
+    sectionId,
+    sessionId,
+    stream: stream || 'General',
+    rollNumber: rollNumber || '',
+    category: category || 'General',
+    bloodGroup: bloodGroup || '',
+    previousSchool: previousSchool || '',
+    previousClass: previousClass || '',
+    parentUserId: parentUserId || null,
+    academicHistory: [
+      { sessionId, classId, sectionId, stream: stream || 'General', rollNumber: rollNumber || '', status: 'enrolled' },
+    ],
+    timeline: [{ action: 'Student Enrolled', note: `Added directly with ID ${studentId}`, actorId: req.user._id }],
+  });
+
+  if (parentUserId) {
+    await ParentProfile.findOneAndUpdate(
+      { userId: parentUserId, schoolId: req.schoolId },
+      { $addToSet: { studentIds: student._id } }
+    );
+  }
+
+  await logAudit({ req, action: 'STUDENT_CREATED', entityType: 'Student', entityId: student._id, details: { studentId, fullName } });
+  return sendSuccess(res, student, 'Student created successfully.', 201);
+});
+
+export const updateStudent = asyncHandler(async (req, res) => {
+  const student = await Student.findOne({ _id: req.params.id, schoolId: req.schoolId });
+  if (!student) throw new ApiError(404, 'Student not found.');
+  if (req.user.role === 'teacher' && !teacherHasSectionAccess(req.teacherProfile, student.classId, student.sectionId)) {
+    throw new ApiError(403, 'Not authorized to update this student.');
+  }
+
+  const allowed =
+    req.user.role === 'super_admin'
+      ? [
+          'fullName', 'dateOfBirth', 'gender', 'fatherName', 'motherName', 'guardianName',
+          'guardianPhone', 'guardianEmail', 'address', 'bloodGroup', 'category', 'classId',
+          'sectionId', 'sessionId', 'stream', 'rollNumber', 'previousSchool', 'previousClass',
+          'status', 'leavingDate', 'leavingReason', 'verified', 'parentUserId',
+        ]
+      : ['fullName', 'guardianPhone', 'guardianEmail', 'address', 'bloodGroup', 'rollNumber', 'verified'];
+
+  for (const field of allowed) {
+    if (req.body[field] !== undefined) student[field] = req.body[field];
+  }
+  student.timeline.push({
+    action: req.body.status === 'archived' ? 'Archived' : req.body.status === 'transferred' ? 'Transferred' : 'Profile Updated',
+    note: `Updated by ${req.user.name} (${req.user.role})`,
+    actorId: req.user._id,
+  });
+  await student.save();
+
+  await logAudit({ req, action: 'STUDENT_UPDATED', entityType: 'Student', entityId: student._id, details: { fields: Object.keys(req.body) } });
+  return sendSuccess(res, student, 'Student record updated.');
+});
+
+export const downloadStudentPdf = asyncHandler(async (req, res) => {
+  const student = await Student.findOne({ _id: req.params.id, schoolId: req.schoolId })
+    .populate('classId', 'name')
+    .populate('sectionId', 'name')
+    .populate('sessionId', 'name')
+    .lean();
+  if (!student) throw new ApiError(404, 'Student not found.');
+  assertCanReadStudent(req, student);
+
+  const [school, attendanceAgg, results] = await Promise.all([
+    School.findById(req.schoolId).lean(),
+    Attendance.aggregate([
+      { $match: { schoolId: req.schoolId, studentId: student._id, subjectId: null } },
+      { $group: { _id: '$status', count: { $sum: 1 } } },
+    ]),
+    Result.find({ schoolId: req.schoolId, studentId: student._id, isPublished: true })
+      .populate('examId', 'name')
+      .lean(),
+  ]);
+
+  const counts = Object.fromEntries(attendanceAgg.map((a) => [a._id, a.count]));
+  const present = counts.Present || 0;
+  const absent = counts.Absent || 0;
+  const leave = counts.Leave || 0;
+  const total = present + absent + leave;
+  const buffer = await generateStudentProfilePdf({
+    school,
+    student,
+    attendanceSummary: { total, present, absent, leave, percentage: total ? round2((present / total) * 100) : 0 },
+    results,
+  });
+
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="${student.studentId}-profile.pdf"`);
+  return res.send(buffer);
+});

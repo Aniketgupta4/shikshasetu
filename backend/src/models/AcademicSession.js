@@ -1,0 +1,17 @@
+import mongoose from 'mongoose';
+
+const academicSessionSchema = new mongoose.Schema(
+  {
+    schoolId: { type: mongoose.Schema.Types.ObjectId, ref: 'School', required: true, index: true },
+    name: { type: String, required: true, trim: true }, // e.g., "2026-27"
+    startDate: { type: Date, required: true },
+    endDate: { type: Date, required: true },
+    isCurrent: { type: Boolean, default: false },
+    status: { type: String, enum: ['upcoming', 'active', 'archived'], default: 'upcoming' },
+  },
+  { timestamps: true }
+);
+
+academicSessionSchema.index({ schoolId: 1, name: 1 }, { unique: true });
+
+export default mongoose.model('AcademicSession', academicSessionSchema);

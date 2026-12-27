@@ -1,0 +1,619 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  ArrowRight,
+  Calendar,
+  MapPin,
+  Users,
+  Clock,
+  ChevronLeft,
+  ChevronRight,
+  Award,
+  BookOpen,
+  FlaskConical,
+  Monitor,
+  Presentation,
+  ShieldCheck,
+  Trophy,
+  Building2,
+} from 'lucide-react';
+import { useCms, resolveMediaUrl } from '../../context/CmsContext';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { formatDate, formatDateTime } from '../../utils/format';
+
+const ICON_MAP: Record<string, React.ReactNode> = {
+  FlaskConical: <FlaskConical className="w-5 h-5" />,
+  Monitor: <Monitor className="w-5 h-5" />,
+  BookOpen: <BookOpen className="w-5 h-5" />,
+  Trophy: <Trophy className="w-5 h-5" />,
+  ShieldCheck: <ShieldCheck className="w-5 h-5" />,
+  Presentation: <Presentation className="w-5 h-5" />,
+  Building2: <Building2 className="w-5 h-5" />,
+};
+
+export const HomePage: React.FC = () => {
+  const { data, loading } = useCms();
+  const { tr, lang } = useLanguage();
+  const [slideIdx, setSlideIdx] = useState(0);
+
+  const banners = data?.heroBanners || [];
+  const activeSlide = banners[slideIdx] || banners[0];
+  const homepage = data?.homepage;
+  const principal = data?.principal;
+  const facilities = data?.facilities || [];
+  const faculty = data?.faculty || [];
+  const gallery = data?.gallery || [];
+  const achievements = data?.achievements || [];
+  const notices = data?.notices || [];
+  const events = data?.events || [];
+  const classes = data?.classes || [];
+  const liveStats = data?.liveStats || {};
+  const upcomingExams = data?.upcomingExams || [];
+  const declaredResults = data?.declaredResults || [];
+
+  useEffect(() => {
+    if (banners.length <= 1) return;
+    const id = setInterval(() => setSlideIdx((p) => (p + 1) % banners.length), 6500);
+    return () => clearInterval(id);
+  }, [banners.length]);
+
+  if (loading) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 py-20 space-y-6 animate-pulse">
+        <div className="h-10 w-2/3 bg-orange-50 rounded-xl" />
+        <div className="h-6 w-1/2 bg-slate-100 rounded-xl" />
+        <div className="h-72 bg-slate-100 rounded-3xl" />
+      </div>
+    );
+  }
+
+  const featuredAchievement = achievements.find((a: any) => a.isFeatured) || achievements[0];
+  const secondaryAchievements = achievements.filter((a: any) => a._id !== featuredAchievement?._id).slice(0, 2);
+
+  const statTones: Record<string, { bg: string; icon: string; bar: string }> = {
+    orange: { bg: 'bg-orange-50 border-orange-100', icon: 'text-orange-600', bar: 'bg-orange-500' },
+    blue:   { bg: 'bg-sky-50 border-sky-100', icon: 'text-sky-600', bar: 'bg-sky-500' },
+    emerald:{ bg: 'bg-emerald-50 border-emerald-100', icon: 'text-emerald-600', bar: 'bg-emerald-500' },
+    rose:   { bg: 'bg-rose-50 border-rose-100', icon: 'text-rose-600', bar: 'bg-rose-500' },
+  };
+
+  return (
+    <div className="bg-white">
+      {/* ===================================================
+          1. HERO SECTION (matches Screenshot 1 — White + Orange + Right Campus Photo Fade)
+          =================================================== */}
+      <section className="relative bg-white overflow-hidden min-h-[560px] lg:min-h-[620px] flex items-center">
+        {activeSlide?.imageUrl && (
+          <img
+            src={resolveMediaUrl(activeSlide.imageUrl)}
+            alt={activeSlide.titleLine1 || 'School Campus'}
+            className="absolute inset-0 w-full h-full object-cover object-center"
+          />
+        )}
+        <div className="hero-fade-overlay absolute inset-0" />
+
+        <div className="max-w-7xl mx-auto px-4 py-12 lg:py-16 relative w-full grid grid-cols-1 lg:grid-cols-12 gap-8 items-center dock-safe">
+          <div className="lg:col-span-7 space-y-5">
+            <p className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.14em] text-slate-600">
+              {activeSlide?.eyebrow || 'EDUCATION • DISCIPLINE • EXCELLENCE • VALUES'}
+            </p>
+
+            <h1 className="text-4xl sm:text-5xl lg:text-[56px] font-extrabold leading-[1.08] tracking-tight text-navy-900">
+              {activeSlide?.titleLine1 || 'Building a Brighter,'}{' '}
+              <span className="text-orange-600 block">{activeSlide?.titleHighlight || 'Stronger and'}</span>
+              <span className="block">{activeSlide?.titleLine2 || 'Educated India'}</span>
+            </h1>
+
+            <div className="w-40 h-2 rounded-full bg-gradient-to-r from-orange-500 via-orange-400 to-amber-200" />
+
+            <p className="text-sm sm:text-base text-slate-700 max-w-xl leading-relaxed font-medium">
+              {activeSlide?.subtitle}
+            </p>
+
+            {/* Floating Principal Spotlight Card (mirrors screenshot 1) */}
+            {principal && (
+              <div className="max-w-md bg-white/95 backdrop-blur-sm rounded-2xl p-4 shadow-[0_12px_35px_rgba(11,31,58,0.12)] border border-orange-100 flex items-center gap-4">
+                <div className="w-20 h-20 rounded-full p-1 bg-gradient-to-tr from-orange-500 to-amber-300 shrink-0">
+                  {principal.photoUrl ? (
+                    <img
+                      src={resolveMediaUrl(principal.photoUrl)}
+                      alt={principal.fullName}
+                      className="w-full h-full rounded-full object-cover object-top bg-white"
+                    />
+                  ) : (
+                    <div className="w-full h-full rounded-full bg-orange-50 flex items-center justify-center text-orange-600 font-bold text-xl">
+                      {principal.fullName?.charAt(0)}
+                    </div>
+                  )}
+                </div>
+                <div className="min-w-0 space-y-1">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-orange-600">
+                    {principal.eyebrow || 'SCHOOL LEADERSHIP'}
+                  </p>
+                  <p className="text-sm sm:text-base font-extrabold text-navy-900 truncate">{principal.fullName}</p>
+                  <p className="text-xs font-semibold text-slate-600 truncate">{principal.designation}</p>
+                  <p className="text-[11px] text-slate-500 line-clamp-1">{principal.qualification}</p>
+                  <Link
+                    to="/headmaster-message"
+                    className="inline-flex items-center gap-1 mt-1 px-3 py-1 rounded-full border border-slate-200 hover:border-orange-400 hover:text-orange-600 text-[11px] font-semibold text-navy-900 transition"
+                  >
+                    View Principal Profile <ArrowRight className="w-3 h-3" />
+                  </Link>
+                </div>
+              </div>
+            )}
+
+            {/* Pill CTAs */}
+            <div className="flex flex-wrap items-center gap-3 pt-2">
+              <Link
+                to={activeSlide?.primaryCtaLink || '/online-admission'}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-orange-600 hover:bg-orange-700 text-white text-sm font-bold shadow-[0_6px_18px_rgba(234,88,12,0.3)] transition"
+              >
+                {activeSlide?.primaryCtaText || 'Apply for Admission'} <ArrowRight className="w-4 h-4" />
+              </Link>
+              <Link
+                to={activeSlide?.secondaryCtaLink || '/about'}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-white hover:bg-orange-50 text-navy-900 border border-slate-300 text-sm font-bold transition shadow-xs"
+              >
+                {activeSlide?.secondaryCtaText || 'Explore School'}
+              </Link>
+            </div>
+          </div>
+
+          {/* Slide controls if multiple banners */}
+          {banners.length > 1 && (
+            <div className="lg:col-span-5 flex lg:justify-end items-end self-end gap-2">
+              <button
+                type="button"
+                aria-label="Previous slide"
+                onClick={() => setSlideIdx((p) => (p - 1 + banners.length) % banners.length)}
+                className="w-9 h-9 rounded-full bg-white/90 hover:bg-orange-600 hover:text-white text-navy-900 shadow flex items-center justify-center transition cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="Next slide"
+                onClick={() => setSlideIdx((p) => (p + 1) % banners.length)}
+                className="w-9 h-9 rounded-full bg-white/90 hover:bg-orange-600 hover:text-white text-navy-900 shadow flex items-center justify-center transition cursor-pointer"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* ===================================================
+          2. HIGHLIGHTED ADMISSIONS & NOTICES CARD (mirrors Screenshot 2!)
+          =================================================== */}
+      <section className="max-w-7xl mx-auto px-4 -mt-4 sm:-mt-8 relative z-20 pb-14 dock-safe">
+        <div className="ref-highlight-frame rounded-3xl p-5 sm:p-7 grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* Card 1: Secondary Admissions */}
+          <div className="lg:col-span-4 bg-white rounded-2xl p-5 border border-orange-100 flex flex-col justify-between gap-4">
+            <div className="space-y-3">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-orange-50 text-orange-700 text-[10px] font-bold uppercase tracking-wider">
+                <span className="w-1.5 h-1.5 rounded-full bg-orange-500" /> Secondary Wing
+              </span>
+              <h2 className="text-lg font-extrabold text-navy-900 leading-snug">
+                Class 9 &amp; 10 Online Admissions 2026–27
+              </h2>
+              <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold text-slate-600">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200"><Calendar className="w-3 h-3 text-orange-500" /> Session 2026-27</span>
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200"><Users className="w-3 h-3 text-orange-500" /> General Stream</span>
+              </div>
+              <div className="grid grid-cols-4 gap-1.5 text-center pt-1">
+                {[['OPEN', 'STATUS', 'bg-orange-50 text-orange-700'], ['IX–X', 'CLASSES', 'bg-slate-50 text-navy-900'], ['2026', 'SESSION', 'bg-amber-50 text-amber-800'], ['LIVE', 'PORTAL', 'bg-emerald-50 text-emerald-700']].map(([v, l, c]) => (
+                  <div key={l} className={`rounded-xl py-2 px-1 border border-slate-100 ${c}`}>
+                    <p className="text-xs font-extrabold leading-none">{v}</p>
+                    <p className="text-[9px] font-bold opacity-75 mt-1">{l}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <Link to="/online-admission" className="text-center py-2.5 rounded-full bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold transition">
+                Apply Now →
+              </Link>
+              <Link to="/admission-guidelines" className="text-center py-2.5 rounded-full bg-white border border-slate-200 hover:border-orange-300 text-navy-900 text-xs font-bold transition">
+                Guidelines
+              </Link>
+            </div>
+          </div>
+
+          {/* Card 2: Senior Secondary Admissions */}
+          <div className="lg:col-span-4 bg-white rounded-2xl p-5 border border-orange-100 flex flex-col justify-between gap-4">
+            <div className="space-y-3">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-orange-50 text-orange-700 text-[10px] font-bold uppercase tracking-wider">
+                <span className="w-1.5 h-1.5 rounded-full bg-orange-500" /> Senior Secondary
+              </span>
+              <h2 className="text-lg font-extrabold text-navy-900 leading-snug">
+                Class 11 &amp; 12 Stream Admissions
+              </h2>
+              <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold text-slate-600">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200"><MapPin className="w-3 h-3 text-orange-500" /> Science • Commerce • Arts</span>
+              </div>
+              <div className="grid grid-cols-4 gap-1.5 text-center pt-1">
+                {[[String(liveStats.totalStudents || 36), 'STUDENTS', 'bg-orange-50 text-orange-700'], [String(liveStats.totalTeachers || 8), 'FACULTY', 'bg-slate-50 text-navy-900'], [String(classes.length || 4), 'CLASSES', 'bg-amber-50 text-amber-800'], ['FAST', 'TRACKING', 'bg-emerald-50 text-emerald-700']].map(([v, l, c]) => (
+                  <div key={l} className={`rounded-xl py-2 px-1 border border-slate-100 ${c}`}>
+                    <p className="text-xs font-extrabold leading-none">{v}</p>
+                    <p className="text-[9px] font-bold opacity-75 mt-1">{l}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <Link to="/track-application" className="text-center py-2.5 rounded-full bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold transition">
+                Track Status →
+              </Link>
+              <Link to="/login" className="text-center py-2.5 rounded-full bg-white border border-slate-200 hover:border-orange-300 text-navy-900 text-xs font-bold transition">
+                Parent Login
+              </Link>
+            </div>
+          </div>
+
+          {/* Right Column: Latest Notices List */}
+          <div className="lg:col-span-4 flex flex-col">
+            <div className="flex items-center justify-between mb-3">
+              <div>
+                <p className="text-xs font-extrabold uppercase tracking-wider text-navy-900">Latest Notices</p>
+                <p className="text-[11px] text-slate-500">Live updates from school office</p>
+              </div>
+              <Link to="/notices" className="text-xs font-bold text-orange-600 hover:underline">
+                View All ({notices.length}) →
+              </Link>
+            </div>
+            <div className="space-y-2.5 flex-1">
+              {notices.slice(0, 3).map((n: any) => (
+                <Link
+                  key={n._id}
+                  to="/notices"
+                  className="bg-white rounded-xl p-3 border border-slate-200/80 hover:border-orange-300 hover:shadow-xs flex items-start gap-3 transition"
+                >
+                  <div className="w-11 h-11 rounded-xl bg-orange-50 border border-orange-200 text-orange-700 flex flex-col items-center justify-center shrink-0">
+                    <span className="text-[9px] font-bold uppercase leading-none">
+                      {new Date(n.publishDate).toLocaleString('en-IN', { month: 'short' })}
+                    </span>
+                    <span className="text-sm font-extrabold leading-tight">
+                      {new Date(n.publishDate).getDate()}
+                    </span>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-navy-900 line-clamp-1">{n.title}</p>
+                    <p className="text-[11px] text-orange-600 font-semibold mt-0.5">{n.category}</p>
+                    <p className="text-[10px] text-slate-500 flex items-center gap-1 mt-0.5"><Clock className="w-3 h-3" /> {formatDate(n.publishDate)}</p>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ===================================================
+          3. "WHO WE ARE" SECTION (mirrors Screenshot 3)
+          =================================================== */}
+      <section className="relative overflow-hidden border-y border-slate-100 min-h-[380px] flex items-center">
+        {homepage?.whoWeAreImageUrl && (
+          <img
+            src={resolveMediaUrl(homepage.whoWeAreImageUrl)}
+            alt="About School"
+            className="absolute inset-0 w-full h-full object-cover object-center"
+          />
+        )}
+        <div className="who-fade-overlay absolute inset-0" />
+        <div className="max-w-7xl mx-auto px-4 py-14 relative w-full dock-safe">
+          <div className="max-w-xl bg-white/95 backdrop-blur-sm rounded-3xl p-7 sm:p-9 shadow-xl border border-orange-100 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-navy-900">
+                {homepage?.whoWeAreHeading || 'Who We Are'}
+              </h2>
+              <Link
+                to={homepage?.whoWeAreCtaLink || '/about'}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-navy-900 hover:bg-orange-600 text-white text-xs font-bold transition"
+              >
+                {homepage?.whoWeAreCtaText || 'More About Us'} <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+            <div className="orange-accent-bar w-20 rounded-full" />
+            <p className="text-sm text-slate-700 leading-relaxed">{homepage?.whoWeAreText}</p>
+          </div>
+        </div>
+      </section>
+
+      {/* ===================================================
+          4. "WHY WE EDUCATE" SPLIT CALLOUT (mirrors Screenshot 4)
+          =================================================== */}
+      <section className="max-w-7xl mx-auto px-4 py-16 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center dock-safe">
+        <div className="lg:col-span-5">
+          <div className="bg-white rounded-3xl p-8 sm:p-10 shadow-[0_14px_40px_rgba(11,31,58,0.08)] border border-orange-100 text-center space-y-4">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 text-orange-700 text-[10px] font-bold uppercase tracking-widest">
+              <span className="w-1.5 h-1.5 rounded-full bg-orange-500" /> {homepage?.missionBadge || 'FOUNDATION TO EXCELLENCE'}
+            </span>
+            <h3 className="text-3xl sm:text-4xl font-extrabold italic leading-tight text-navy-900">
+              {homepage?.missionQuotePrefix || 'Shaping'}{' '}
+              <span className="text-orange-600 block">{homepage?.missionQuoteOrange || "India's Next"}</span>
+              {homepage?.missionQuoteSuffix || 'Generation'}
+            </h3>
+            <div className="w-36 h-1.5 rounded-full bg-gradient-to-r from-orange-500 to-amber-300 mx-auto" />
+          </div>
+        </div>
+        <div className="lg:col-span-7 space-y-4">
+          <div className="w-12 h-1 rounded-full bg-orange-500" />
+          <h2 className="text-3xl sm:text-4xl font-extrabold text-navy-900 leading-tight">
+            {homepage?.missionHeading || 'Why We'}{' '}
+            <span className="text-orange-600 block sm:inline">{homepage?.missionHeadingOrange || 'Educate'}</span>
+          </h2>
+          <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl">
+            {homepage?.missionText}
+          </p>
+          <div className="pt-2">
+            <Link
+              to={homepage?.missionCtaLink || '/classes-facilities'}
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-orange-600 hover:bg-orange-700 text-white text-sm font-bold shadow-[0_6px_18px_rgba(234,88,12,0.25)] transition"
+            >
+              {homepage?.missionCtaText || 'Our Vision & Facilities'} <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* ===================================================
+          5. CAMPUS & FACILITIES BANNER + GRID (mirrors Screenshot 5)
+          =================================================== */}
+      <section className="bg-orange-50/40 border-y border-orange-100 py-14">
+        <div className="max-w-7xl mx-auto px-4 space-y-8 dock-safe">
+          <div className="relative rounded-3xl overflow-hidden shadow-lg border border-orange-100 min-h-[260px] sm:min-h-[320px] flex items-start p-6 sm:p-8">
+            {homepage?.campusBannerImageUrl && (
+              <img
+                src={resolveMediaUrl(homepage.campusBannerImageUrl)}
+                alt="School Facilities"
+                className="absolute inset-0 w-full h-full object-cover"
+              />
+            )}
+            <div className="relative bg-white/95 backdrop-blur-sm rounded-2xl p-5 sm:p-6 shadow-md max-w-xl w-full flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 className="text-2xl sm:text-3xl font-extrabold text-navy-900">
+                  {homepage?.campusBannerTitle || 'Campus &'}{' '}
+                  <span className="text-orange-600">{homepage?.campusBannerHighlight || 'Facilities'}</span>
+                </h2>
+                <div className="w-12 h-1 rounded-full bg-orange-500 mt-2" />
+              </div>
+              <Link
+                to={homepage?.campusBannerCtaLink || '/classes-facilities'}
+                className="px-5 py-2.5 rounded-full bg-navy-900 hover:bg-orange-600 text-white text-xs font-bold transition"
+              >
+                {homepage?.campusBannerCtaText || 'Explore All'} →
+              </Link>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {facilities.slice(0, 6).map((f: any) => (
+              <div key={f._id} className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden hover:border-orange-300 hover:shadow-md transition group">
+                {f.imageUrl && (
+                  <div className="aspect-[16/9] overflow-hidden bg-slate-100">
+                    <img src={resolveMediaUrl(f.imageUrl)} alt={f.title} className="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+                  </div>
+                )}
+                <div className="p-5 space-y-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
+                      {ICON_MAP[f.icon] || <Building2 className="w-5 h-5" />}
+                    </div>
+                    <h3 className="font-bold text-navy-900 text-base">{f.title}</h3>
+                  </div>
+                  <p className="text-xs sm:text-[13px] text-slate-600 leading-relaxed">{f.description}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ===================================================
+          6. RECORDS & ACHIEVEMENTS (mirrors Screenshot 6!)
+          =================================================== */}
+      <section className="max-w-7xl mx-auto px-4 py-16 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center dock-safe">
+        <div className="lg:col-span-6 space-y-5">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 text-orange-700 text-[10px] font-bold uppercase tracking-widest">
+            <span className="w-1.5 h-1.5 rounded-full bg-orange-500" /> {homepage?.achievementsEyebrow || 'OUR IMPACT'}
+          </span>
+          <h2 className="text-3xl sm:text-4xl font-extrabold text-navy-900 leading-tight">
+            {homepage?.achievementsHeading || 'Records &'}{' '}
+            <span className="text-orange-600 block">{homepage?.achievementsHighlight || 'Achievements'}</span>
+          </h2>
+          <p className="text-sm text-slate-600 leading-relaxed max-w-lg">{homepage?.achievementsSubtext}</p>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+            {(homepage?.impactStats || []).slice(0, 4).map((st: any, i: number) => {
+              const t = statTones[st.tone] || statTones.orange;
+              return (
+                <div key={i} className={`rounded-2xl p-4 border text-center space-y-1.5 ${t.bg}`}>
+                  <Award className={`w-5 h-5 mx-auto ${t.icon}`} />
+                  <p className="text-xl font-extrabold text-navy-900 tabular-nums">{st.value}</p>
+                  <p className="text-[11px] font-semibold text-slate-600 leading-snug">{st.label}</p>
+                  <div className={`w-7 h-1 rounded-full mx-auto ${t.bar}`} />
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {featuredAchievement && (
+            <div className="bg-navy-900 text-white rounded-3xl overflow-hidden shadow-lg flex flex-col justify-between">
+              {featuredAchievement.imageUrl && (
+                <div className="aspect-[4/3] overflow-hidden">
+                  <img src={resolveMediaUrl(featuredAchievement.imageUrl)} alt={featuredAchievement.title} className="w-full h-full object-cover" />
+                </div>
+              )}
+              <div className="p-5 space-y-2">
+                <span className="inline-block px-2.5 py-0.5 rounded-full bg-orange-500 text-white text-[10px] font-bold uppercase">
+                  {featuredAchievement.badgeText}
+                </span>
+                <h3 className="font-bold text-base leading-snug">{featuredAchievement.title}</h3>
+                <p className="text-xs text-slate-300 leading-relaxed">{featuredAchievement.description}</p>
+              </div>
+            </div>
+          )}
+          <div className="space-y-4">
+            {secondaryAchievements.map((ach: any) => (
+              <div key={ach._id} className="bg-navy-900 text-white rounded-3xl overflow-hidden shadow-md">
+                {ach.imageUrl && (
+                  <div className="h-28 overflow-hidden">
+                    <img src={resolveMediaUrl(ach.imageUrl)} alt={ach.title} className="w-full h-full object-cover" />
+                  </div>
+                )}
+                <div className="p-4 space-y-1.5">
+                  <span className="inline-block px-2.5 py-0.5 rounded-full bg-orange-500/90 text-white text-[10px] font-bold uppercase">
+                    {ach.badgeText}
+                  </span>
+                  <h3 className="font-bold text-sm leading-snug">{ach.title}</h3>
+                  <p className="text-[11px] text-slate-300 line-clamp-2">{ach.description}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ===================================================
+          7. UPCOMING ONLINE EXAMINATIONS & DECLARED RESULTS (NO PRIVATE MARKS!)
+          =================================================== */}
+      <section className="max-w-7xl mx-auto px-4 py-14 grid grid-cols-1 lg:grid-cols-12 gap-8 dock-safe">
+        <div className="lg:col-span-7 space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-widest text-orange-600">{lang === 'hi' ? 'ऑनलाइन परीक्षा पोर्टल' : 'Examination Schedule'}</p>
+              <h2 className="text-2xl font-extrabold text-navy-900">{tr('upcomingExams')}</h2>
+              <p className="text-xs text-slate-500 mt-0.5">{tr('upcomingExamsSub')}</p>
+            </div>
+            <Link to="/login" className="text-xs font-bold text-orange-600 hover:underline">Student Login →</Link>
+          </div>
+          {upcomingExams.length === 0 ? (
+            <div className="bg-orange-50/40 border border-dashed border-orange-200 rounded-2xl p-8 text-center text-sm text-slate-500">
+              {tr('noUpcomingExams')}
+            </div>
+          ) : (
+            <div className="grid sm:grid-cols-2 gap-4">
+              {upcomingExams.slice(0, 4).map((ex: any) => (
+                <div key={ex._id} className="bg-white rounded-2xl border border-slate-200 p-5 hover:border-orange-300 hover:shadow-md transition flex flex-col justify-between gap-3 border-t-4 border-t-orange-500">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200">
+                        {ex.className} • {ex.subjectName}
+                      </span>
+                      <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${ex.status === 'Available' ? 'bg-emerald-50 text-emerald-700' : ex.status === 'Completed' ? 'bg-slate-100 text-slate-600' : 'bg-amber-50 text-amber-700'}`}>
+                        {tr(`status${ex.status}`, ex.status)}
+                      </span>
+                    </div>
+                    <h3 className="font-extrabold text-navy-900 text-sm leading-snug">
+                      {lang === 'hi' && ex.titleHi ? ex.titleHi : ex.title}
+                    </h3>
+                    <p className="text-[11px] text-slate-500">{formatDateTime(ex.startTime)} • {ex.durationMinutes} {tr('minutes')}</p>
+                    {ex.instructions && <p className="text-[11px] text-slate-600 line-clamp-2">{ex.instructions}</p>}
+                  </div>
+                  <Link to="/login" className="text-xs font-bold text-orange-600 hover:underline inline-flex items-center gap-1">
+                    {ex.status === 'Available' ? 'Attempt via Portal' : 'View Details'} <ArrowRight className="w-3 h-3" />
+                  </Link>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="lg:col-span-5 space-y-4">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-widest text-orange-600">{lang === 'hi' ? 'परिणाम घोषणाएँ' : 'Official Declarations'}</p>
+            <h2 className="text-2xl font-extrabold text-navy-900">{tr('declaredResults')}</h2>
+            <p className="text-xs text-slate-500 mt-0.5">{tr('declaredResultsSub')}</p>
+          </div>
+          {declaredResults.length === 0 ? (
+            <div className="bg-orange-50/40 border border-dashed border-orange-200 rounded-2xl p-8 text-center text-sm text-slate-500">
+              {tr('noDeclaredResults')}
+            </div>
+          ) : (
+            <div className="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+              {declaredResults.map((res: any) => (
+                <div key={res._id} className="p-4 flex items-center justify-between gap-3 hover:bg-orange-50/40 transition">
+                  <div className="min-w-0">
+                    <span className="text-[10px] font-bold uppercase text-orange-600">{res.type} • {res.className}</span>
+                    <p className="font-bold text-navy-900 text-sm truncate">{res.title}</p>
+                    <p className="text-[11px] text-slate-500">{res.subjectName} • {formatDate(res.declaredAt)}</p>
+                  </div>
+                  <Link
+                    to="/login"
+                    className="shrink-0 px-3.5 py-2 rounded-full bg-orange-600 hover:bg-orange-700 text-white text-[11px] font-bold transition"
+                  >
+                    {tr('viewResults')}
+                  </Link>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* ===================================================
+          8. FACULTY & PHOTO GALLERY PREVIEW (100% Dynamic from MongoDB)
+          =================================================== */}
+      {gallery.length > 0 && (
+        <section className="bg-orange-50/40 border-y border-orange-100 py-14">
+          <div className="max-w-7xl mx-auto px-4 dock-safe">
+            <div className="flex flex-wrap items-end justify-between gap-3 mb-7">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-widest text-orange-600">Campus Moments</p>
+                <h2 className="text-2xl sm:text-3xl font-extrabold text-navy-900">Photo Gallery</h2>
+              </div>
+              <Link to="/gallery" className="text-sm font-bold text-orange-600 hover:underline">View Full Gallery →</Link>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              {gallery.slice(0, 3).map((g: any) => (
+                <div key={g._id} className="bg-white rounded-2xl overflow-hidden border border-slate-200 shadow-xs hover:shadow-md transition group">
+                  <div className="aspect-[16/10] overflow-hidden bg-slate-100">
+                    <img src={resolveMediaUrl(g.imageUrl)} alt={g.title} className="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+                  </div>
+                  <div className="p-4">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-orange-600">{g.category}</span>
+                    <h3 className="font-bold text-navy-900 text-sm mt-0.5">{g.title}</h3>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {faculty.length > 0 && (
+        <section className="max-w-7xl mx-auto px-4 py-14 dock-safe">
+          <div className="flex flex-wrap items-end justify-between gap-3 mb-7">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-widest text-orange-600">Our Educators</p>
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-navy-900">Faculty &amp; Teachers</h2>
+            </div>
+            <Link to="/faculty" className="text-sm font-bold text-orange-600 hover:underline">Meet All Faculty →</Link>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {faculty.slice(0, 4).map((f: any) => (
+              <div key={f._id} className="bg-white rounded-2xl border border-slate-200 p-5 hover:border-orange-300 hover:shadow-md transition text-center space-y-3">
+                <div className="w-20 h-20 rounded-full mx-auto overflow-hidden border-2 border-orange-200 bg-orange-50 flex items-center justify-center">
+                  {f.photoUrl ? (
+                    <img src={resolveMediaUrl(f.photoUrl)} alt={f.fullName} className="w-full h-full object-cover object-top" />
+                  ) : (
+                    <span className="text-2xl font-extrabold text-orange-600">{f.fullName?.split(' ').slice(-1)[0]?.[0] || 'F'}</span>
+                  )}
+                </div>
+                <div>
+                  <h3 className="font-bold text-navy-900 text-sm">{f.fullName}</h3>
+                  <p className="text-xs font-semibold text-orange-600">{f.designation}</p>
+                  <p className="text-[11px] text-slate-500 mt-1">{f.subject} • {f.experience}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+};

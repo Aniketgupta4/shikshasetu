@@ -1,0 +1,320 @@
+import React, { useState } from 'react';
+import { Link, NavLink, Outlet } from 'react-router-dom';
+import {
+  GraduationCap,
+  Menu,
+  X,
+  Globe,
+  LogIn,
+  Phone,
+  Mail,
+  MapPin,
+  LayoutDashboard,
+  ArrowRight,
+  Facebook,
+  Instagram,
+  Youtube,
+  Linkedin,
+  MessageCircle,
+  Bell,
+  Megaphone,
+} from 'lucide-react';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { useAuth, getRoleHome } from '../../context/AuthContext';
+import { useCms, resolveMediaUrl } from '../../context/CmsContext';
+import { FloatingSocialDock } from '../ui/FloatingSocialDock';
+import { PublicNotificationProvider, usePublicNotifications } from '../ui/PublicNotificationCenter';
+
+const AboveFoldAnnouncementStrip: React.FC = () => {
+  const notif = usePublicNotifications();
+  const { lang } = useLanguage();
+  if (!notif || !notif.items.length) return null;
+  const top = notif.items[0];
+  return (
+    <div className="bg-orange-50 border-b border-orange-200/80 px-4 py-2">
+      <div className="max-w-7xl mx-auto flex items-center justify-between gap-3 dock-safe">
+        <button
+          type="button"
+          onClick={() => notif.openDetail(top)}
+          className="flex items-center gap-2.5 min-w-0 text-left group cursor-pointer"
+        >
+          <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-orange-600 text-white text-[10px] font-bold uppercase tracking-wider">
+            <Megaphone className="w-3 h-3" /> {top.category}
+          </span>
+          <span className="text-xs sm:text-[13px] font-bold text-navy-900 truncate group-hover:text-orange-700 transition">
+            {lang === 'hi' && top.titleHi ? top.titleHi : top.title}
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={notif.openCenter}
+          aria-label={`Open Notification Center (${notif.unreadCount} unread)`}
+          className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-orange-300 text-orange-700 hover:bg-orange-600 hover:text-white text-[11px] font-bold transition cursor-pointer"
+        >
+          <Bell className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline">Notifications</span>
+          {notif.unreadCount > 0 && (
+            <span className="px-1.5 py-0.2 rounded-full bg-orange-600 text-white text-[10px]">{notif.unreadCount}</span>
+          )}
+        </button>
+      </div>
+    </div>
+  );
+};
+
+export const PublicLayout: React.FC = () => {
+  const { lang, toggleLang, tr } = useLanguage();
+  const { user } = useAuth();
+  const { data } = useCms();
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const school = data?.school;
+  const homepage = data?.homepage;
+  const contact = data?.contact;
+  const footer = data?.footer;
+  const logoUrl = resolveMediaUrl(homepage?.logoUrl);
+
+  const navItems = (data?.navigation || [])
+    .filter((n: any) => n.isEnabled && n.location !== 'topbar')
+    .sort((a: any, b: any) => a.order - b.order);
+
+  const displayNav = navItems.length
+    ? navItems
+    : [
+        { label: 'Home', path: '/' },
+        { label: 'About', path: '/about' },
+        { label: 'Principal', path: '/headmaster-message' },
+        { label: 'Faculty', path: '/faculty' },
+        { label: 'Facilities', path: '/classes-facilities' },
+        { label: 'Gallery', path: '/gallery' },
+        { label: 'Notices', path: '/notices' },
+        { label: 'Contact', path: '/contact' },
+      ];
+
+  const social = footer?.socialLinks || {};
+
+  return (
+    <PublicNotificationProvider>
+      <div className="min-h-screen flex flex-col bg-white text-slate-900">
+        <FloatingSocialDock />
+      {/* Slim Dark Navy Top Bar (matches screenshot 1) */}
+      <div className="bg-navy-900 text-slate-100 text-[11px] py-2 px-4">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 min-w-0">
+            <span className="font-bold text-white inline-flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-orange-500" />
+              {homepage?.topBarTagline || 'Senior Secondary Education • Classes IX – XII'}
+            </span>
+            <span className="hidden md:inline text-slate-400">|</span>
+            <span className="hidden md:inline text-slate-300">
+              {homepage?.topBarSubTagline || 'Digital School Governance Portal'}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-3 ml-auto">
+            {contact?.phone && (
+              <a href={`tel:${contact.phone}`} className="hidden sm:inline-flex items-center gap-1 text-amber-300 hover:text-white font-semibold transition">
+                <Phone className="w-3 h-3" /> {contact.helplineText || contact.phone}
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={toggleLang}
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-white font-semibold transition cursor-pointer"
+            >
+              <Globe className="w-3 h-3 text-orange-400" />
+              {lang === 'en' ? 'हिंदी' : 'English'}
+            </button>
+            <div className="hidden lg:flex items-center gap-2 pl-2 border-l border-white/15">
+              {social.instagram && <a href={social.instagram} target="_blank" rel="noreferrer" aria-label="Instagram" className="hover:text-orange-400"><Instagram className="w-3.5 h-3.5" /></a>}
+              {social.facebook && <a href={social.facebook} target="_blank" rel="noreferrer" aria-label="Facebook" className="hover:text-orange-400"><Facebook className="w-3.5 h-3.5" /></a>}
+              {social.youtube && <a href={social.youtube} target="_blank" rel="noreferrer" aria-label="YouTube" className="hover:text-orange-400"><Youtube className="w-3.5 h-3.5" /></a>}
+              {social.linkedin && <a href={social.linkedin} target="_blank" rel="noreferrer" aria-label="LinkedIn" className="hover:text-orange-400"><Linkedin className="w-3.5 h-3.5" /></a>}
+            </div>
+            <Link
+              to="/online-admission"
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-orange-600 hover:bg-orange-500 text-white font-bold text-[11px] tracking-wide transition"
+            >
+              APPLY NOW <ArrowRight className="w-3 h-3" />
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* Pure White Sticky Header with Orange Active Underline (matches screenshot 1) */}
+      <header className="bg-white/95 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-40 shadow-[0_2px_12px_rgba(11,31,58,0.04)]">
+        <div className="max-w-7xl mx-auto px-4 h-[74px] flex items-center justify-between gap-4">
+          {/* School Brand */}
+          <Link to="/" className="flex items-center gap-3 min-w-0 shrink-0 group">
+            {logoUrl ? (
+              <img src={logoUrl} alt={school?.name || 'School Logo'} className="w-11 h-11 rounded-full object-cover border-2 border-orange-500/70" />
+            ) : (
+              <div className="w-11 h-11 rounded-full bg-white border-2 border-orange-500 flex items-center justify-center shrink-0 shadow-xs">
+                <GraduationCap className="w-6 h-6 text-navy-900" />
+              </div>
+            )}
+            <div className="min-w-0 leading-tight">
+              <p className="font-extrabold text-sm sm:text-base tracking-tight text-navy-900 uppercase truncate max-w-[180px] sm:max-w-[230px]">
+                {school?.name ? school.name.split(' ').slice(0, 2).join(' ') : 'ShikshaSetu'}
+              </p>
+              <p className="text-[10px] font-bold tracking-wider text-orange-600 uppercase truncate">
+                {school?.name ? school.name.split(' ').slice(2).join(' ') || 'School Portal' : 'Model Sr. Sec. School'}
+              </p>
+            </div>
+          </Link>
+
+          {/* Desktop Horizontal Menu */}
+          <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-1 overflow-x-auto">
+            {displayNav.map((item: any) => (
+              <NavLink
+                key={item.path}
+                to={item.path}
+                end={item.path === '/'}
+                target={item.openInNewTab ? '_blank' : undefined}
+                className={({ isActive }) =>
+                  `px-3 py-2 text-[13.5px] font-semibold whitespace-nowrap border-b-2 transition-colors ${
+                    isActive
+                      ? 'text-orange-600 border-orange-500'
+                      : 'text-slate-700 border-transparent hover:text-orange-600'
+                  }`
+                }
+              >
+                {tr(`nav.${item.label}`, item.label)}
+              </NavLink>
+            ))}
+          </nav>
+
+          {/* Right Action */}
+          <div className="hidden sm:flex items-center gap-2 shrink-0">
+            <Link
+              to={user ? getRoleHome(user.role) : '/login'}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-orange-600 hover:bg-orange-700 text-white font-semibold text-xs sm:text-[13px] transition shadow-[0_2px_10px_rgba(234,88,12,0.25)]"
+            >
+              {user ? <LayoutDashboard className="w-4 h-4" /> : <LogIn className="w-4 h-4" />}
+              {user ? 'Dashboard' : 'Portal Login'}
+            </Link>
+          </div>
+
+          {/* Mobile Hamburger */}
+          <button
+            type="button"
+            onClick={() => setMenuOpen((o) => !o)}
+            aria-label="Toggle navigation menu"
+            aria-expanded={menuOpen}
+            className="lg:hidden p-2 rounded-xl border border-slate-200 text-navy-900 hover:bg-orange-50 hover:border-orange-200"
+          >
+            {menuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        </div>
+
+        {/* Mobile Menu Drawer */}
+        {menuOpen && (
+          <div className="lg:hidden px-4 py-3 bg-white border-t border-slate-100 space-y-1 shadow-lg">
+            {displayNav.map((item: any) => (
+              <NavLink
+                key={item.path}
+                to={item.path}
+                end={item.path === '/'}
+                onClick={() => setMenuOpen(false)}
+                className={({ isActive }) =>
+                  `block px-3.5 py-2.5 rounded-xl text-sm font-semibold ${
+                    isActive ? 'bg-orange-50 text-orange-700' : 'text-slate-700 hover:bg-slate-50'
+                  }`
+                }
+              >
+                {item.label}
+              </NavLink>
+            ))}
+            <div className="pt-3 mt-2 border-t border-slate-100 grid grid-cols-2 gap-2">
+              <Link to="/track-application" onClick={() => setMenuOpen(false)} className="text-center px-3 py-2.5 rounded-full text-xs font-bold border border-orange-300 text-orange-700">
+                Track Status
+              </Link>
+              <Link to={user ? getRoleHome(user.role) : '/login'} onClick={() => setMenuOpen(false)} className="text-center px-3 py-2.5 rounded-full text-xs font-bold bg-orange-600 text-white">
+                {user ? 'Dashboard' : 'Portal Login'}
+              </Link>
+            </div>
+          </div>
+        )}
+      </header>
+
+      <AboveFoldAnnouncementStrip />
+
+      <main className="flex-1">
+        <Outlet />
+      </main>
+
+      {/* Dark Navy Grid Footer (matches screenshot 8) */}
+      <footer className="footer-grid-bg text-slate-200 mt-16 border-t-4 border-orange-500">
+        <div className="max-w-7xl mx-auto px-4 py-14 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 dock-safe">
+          {/* Brand & Contact Box */}
+          <div className="lg:col-span-4 space-y-5">
+            <div className="flex items-center gap-3">
+              {logoUrl ? (
+                <img src={logoUrl} alt={school?.name} className="w-11 h-11 rounded-full object-cover border-2 border-orange-400" />
+              ) : (
+                <div className="w-11 h-11 rounded-full bg-white flex items-center justify-center shrink-0">
+                  <GraduationCap className="w-6 h-6 text-navy-900" />
+                </div>
+              )}
+              <div className="leading-tight">
+                <p className="font-extrabold text-white text-sm uppercase tracking-wide">{school?.name || 'ShikshaSetu School'}</p>
+                <p className="text-[11px] font-bold text-orange-400 uppercase tracking-wider">Classes IX – XII</p>
+              </div>
+            </div>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              {footer?.description || 'Dedicated to accessible secondary education and transparent digital school governance.'}
+            </p>
+            <div className="rounded-xl border border-white/15 bg-white/5 p-4 space-y-2.5 text-xs text-slate-300">
+              <p className="flex items-start gap-2.5"><MapPin className="w-4 h-4 text-orange-400 shrink-0 mt-0.5" /><span>{contact?.address || school?.address}</span></p>
+              <p className="flex items-center gap-2.5"><Phone className="w-4 h-4 text-orange-400 shrink-0" /><span>{contact?.phone || school?.phone}</span></p>
+              {contact?.whatsapp && <p className="flex items-center gap-2.5"><MessageCircle className="w-4 h-4 text-emerald-400 shrink-0" /><span>WhatsApp: {contact.whatsapp}</span></p>}
+              <p className="flex items-center gap-2.5"><Mail className="w-4 h-4 text-orange-400 shrink-0" /><span>{contact?.email || school?.email}</span></p>
+            </div>
+            <div className="flex items-center gap-2">
+              {social.instagram && <a href={social.instagram} target="_blank" rel="noreferrer" aria-label="Instagram" className="w-9 h-9 rounded-full border border-white/15 flex items-center justify-center hover:bg-orange-600 hover:border-orange-600 transition"><Instagram className="w-4 h-4" /></a>}
+              {social.facebook && <a href={social.facebook} target="_blank" rel="noreferrer" aria-label="Facebook" className="w-9 h-9 rounded-full border border-white/15 flex items-center justify-center hover:bg-orange-600 hover:border-orange-600 transition"><Facebook className="w-4 h-4" /></a>}
+              {social.youtube && <a href={social.youtube} target="_blank" rel="noreferrer" aria-label="YouTube" className="w-9 h-9 rounded-full border border-white/15 flex items-center justify-center hover:bg-orange-600 hover:border-orange-600 transition"><Youtube className="w-4 h-4" /></a>}
+              {social.linkedin && <a href={social.linkedin} target="_blank" rel="noreferrer" aria-label="LinkedIn" className="w-9 h-9 rounded-full border border-white/15 flex items-center justify-center hover:bg-orange-600 hover:border-orange-600 transition"><Linkedin className="w-4 h-4" /></a>}
+            </div>
+          </div>
+
+          {/* Dynamic Footer Columns */}
+          {(footer?.columns || []).slice(0, 2).map((col: any, idx: number) => (
+            <div key={idx} className="lg:col-span-3">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-white mb-4">{col.heading}</p>
+              <ul className="space-y-2.5 text-xs text-slate-300">
+                {(col.links || []).map((lnk: any, i: number) => (
+                  <li key={i}>
+                    <Link to={lnk.path} className="hover:text-orange-400 transition font-medium">{lnk.label}</Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+
+          {/* Stay Connected */}
+          <div className="lg:col-span-2 space-y-3">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-white">Quick Portal</p>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Check real-time admission status, notices, attendance &amp; results.
+            </p>
+            <Link to="/online-admission" className="inline-flex items-center justify-center w-full px-4 py-2.5 rounded-full bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold transition">
+              Apply Online →
+            </Link>
+            <Link to="/login" className="inline-flex items-center justify-center w-full px-4 py-2.5 rounded-full border border-white/25 hover:bg-white/10 text-white text-xs font-semibold transition">
+              Staff / Parent Login
+            </Link>
+          </div>
+        </div>
+
+        <div className="border-t border-white/10 py-4 px-4">
+          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-400 dock-safe">
+            <span>{footer?.copyrightText || `© ${new Date().getFullYear()} ShikshaSetu. All rights reserved.`}</span>
+            <span>{school?.name || 'ShikshaSetu Model Senior Secondary School'}</span>
+          </div>
+        </div>
+      </footer>
+    </div>
+    </PublicNotificationProvider>
+  );
+};

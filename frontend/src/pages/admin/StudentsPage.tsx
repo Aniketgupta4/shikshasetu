@@ -1,0 +1,371 @@
+import React, { useEffect, useState, useCallback } from 'react';
+import { Plus, Search, Download, Eye, FileDown } from 'lucide-react';
+import { api, getApiError } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../components/ui/Toast';
+import {
+  Button,
+  Card,
+  PageHeader,
+  StatusBadge,
+  Modal,
+  Field,
+  inputCls,
+  EmptyState,
+  TableSkeleton,
+  Pagination,
+} from '../../components/ui';
+import { DocumentPreviewModal } from '../../components/ui/DocumentPreviewModal';
+import { formatDate, formatDateTime, downloadProtectedFile } from '../../utils/format';
+
+export const StudentsPage: React.FC = () => {
+  const { user } = useAuth();
+  const toast = useToast();
+  const isAdmin = user?.role === 'super_admin';
+
+  const [students, setStudents] = useState<any[]>([]);
+  const [meta, setMeta] = useState({ total: 0, page: 1, totalPages: 1 });
+  const [loading, setLoading] = useState(true);
+  const [classes, setClasses] = useState<any[]>([]);
+  const [sections, setSections] = useState<any[]>([]);
+  const [sessions, setSessions] = useState<any[]>([]);
+  const [filters, setFilters] = useState({ search: '', classId: '', sectionId: '', status: 'active', page: 1 });
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [detail, setDetail] = useState<any | null>(null);
+  const [previewDoc, setPreviewDoc] = useState<any | null>(null);
+
+  const [form, setForm] = useState({
+    fullName: '', dateOfBirth: '', gender: 'Male', fatherName: '', motherName: '',
+    guardianPhone: '', guardianEmail: '', address: '', classId: '', sectionId: '',
+    sessionId: '', stream: 'General', rollNumber: '', category: 'General',
+  });
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const { data } = await api.get('/students', { params: filters });
+      setStudents(data.data || []);
+      setMeta(data.meta || { total: 0, page: 1, totalPages: 1 });
+    } catch (err) {
+      toast.error(getApiError(err));
+    } finally {
+      setLoading(false);
+    }
+  }, [filters, toast]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  useEffect(() => {
+    Promise.all([
+      api.get('/academic/classes'),
+      api.get('/academic/sections'),
+      api.get('/academic/sessions'),
+    ]).then(([c, s, ses]) => {
+      setClasses(c.data.data || []);
+      setSections(s.data.data || []);
+      setSessions(ses.data.data || []);
+      const cur = (ses.data.data || []).find((x: any) => x.isCurrent);
+      if (cur) setForm((prev) => ({ ...prev, sessionId: cur._id }));
+    });
+  }, []);
+
+  const openProfile = async (id: string) => {
+    try {
+      const { data } = await api.get(`/students/${id}`);
+      setDetail(data.data);
+    } catch (err) {
+      toast.error(getApiError(err));
+    }
+  };
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await api.post('/students', form);
+      toast.success('Student record created successfully.');
+      setCreateOpen(false);
+      load();
+    } catch (err) {
+      toast.error(getApiError(err));
+    }
+  };
+
+  const handleStatusChange = async (id: string, status: string) => {
+    try {
+      await api.put(`/students/${id}`, { status });
+      toast.success(`Student status updated to ${status}.`);
+      setDetail(null);
+      load();
+    } catch (err) {
+      toast.error(getApiError(err));
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title={isAdmin ? 'Student Management & Digital Profiles' : 'My Assigned Students'}
+        subtitle="Search, view digital student profiles, attendance summaries, and academic histories"
+        actions={
+          <>
+            <Button variant="outline" size="sm" onClick={() => downloadProtectedFile('/reports/students/export?format=excel', 'students.xlsx')}>
+              <Download className="w-4 h-4" /> Excel
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => downloadProtectedFile('/reports/students/export?format=pdf', 'students.pdf')}>
+              <FileDown className="w-4 h-4" /> PDF
+            </Button>
+            {isAdmin && (
+              <Button size="sm" onClick={() => setCreateOpen(true)}>
+                <Plus className="w-4 h-4" /> Add Student
+              </Button>
+            )}
+          </>
+        }
+      />
+
+      <Card className="p-4">
+        <search>
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <div className="sm:col-span-5 relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <input
+                type="search"
+                value={filters.search}
+                onChange={(e) => setFilters({ ...filters, search: e.target.value, page: 1 })}
+                placeholder="Search by name, student ID, admission no, phone..."
+                className={`${inputCls} pl-9`}
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <select className={inputCls} value={filters.classId} onChange={(e) => setFilters({ ...filters, classId: e.target.value, sectionId: '', page: 1 })}>
+                <option value="">All Classes</option>
+                {classes.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}
+              </select>
+            </div>
+            <div className="sm:col-span-2">
+              <select className={inputCls} value={filters.sectionId} onChange={(e) => setFilters({ ...filters, sectionId: e.target.value, page: 1 })}>
+                <option value="">All Sections</option>
+                {sections.filter((s) => !filters.classId || s.classId?._id === filters.classId).map((s) => (
+                  <option key={s._id} value={s._id}>{s.classId?.name} - {s.name}</option>
+                ))}
+              </select>
+            </div>
+            <div className="sm:col-span-2">
+              <select className={inputCls} value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value, page: 1 })}>
+                <option value="">All Status</option>
+                <option value="active">Active</option>
+                <option value="transferred">Transferred</option>
+                <option value="archived">Archived</option>
+                <option value="graduated">Graduated</option>
+              </select>
+            </div>
+            <div className="sm:col-span-1">
+              <Button variant="outline" className="w-full" onClick={() => setFilters({ search: '', classId: '', sectionId: '', status: 'active', page: 1 })}>
+                Reset
+              </Button>
+            </div>
+          </div>
+        </search>
+      </Card>
+
+      <Card className="overflow-hidden">
+        {loading ? (
+          <TableSkeleton rows={8} cols={6} />
+        ) : students.length === 0 ? (
+          <EmptyState title="No students found" />
+        ) : (
+          <div className="ss-table-wrap">
+            <table className="ss-table">
+              <thead>
+                <tr>
+                  <th>Student ID</th>
+                  <th>Student Name</th>
+                  <th>Class / Section</th>
+                  <th>Stream</th>
+                  <th>Guardian Phone</th>
+                  <th>Status</th>
+                  <th>Profile</th>
+                </tr>
+              </thead>
+              <tbody>
+                {students.map((s) => (
+                  <tr key={s._id}>
+                    <td className="font-mono text-xs font-bold text-navy-900">
+                      {s.studentId}
+                      <span className="block text-[11px] font-normal text-slate-500">{s.admissionNumber}</span>
+                    </td>
+                    <td>
+                      <p className="font-semibold text-slate-900">{s.fullName}</p>
+                      <p className="text-xs text-slate-500">F: {s.fatherName}</p>
+                    </td>
+                    <td>{s.classId?.name} - {s.sectionId?.name} {s.rollNumber && <span className="text-xs text-slate-500">(#{s.rollNumber})</span>}</td>
+                    <td>{s.stream}</td>
+                    <td>{s.guardianPhone}</td>
+                    <td><StatusBadge status={s.status} /></td>
+                    <td>
+                      <Button size="sm" variant="outline" onClick={() => openProfile(s._id)}>
+                        <Eye className="w-3.5 h-3.5" /> View
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <Pagination page={meta.page} totalPages={meta.totalPages} total={meta.total} onPageChange={(p) => setFilters((f) => ({ ...f, page: p }))} />
+      </Card>
+
+      {/* Create Student Modal */}
+      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Add New Student" maxWidthClass="max-w-3xl">
+        <form onSubmit={handleCreate} className="space-y-4">
+          <div className="grid sm:grid-cols-3 gap-4">
+            <Field label="Full Name" required><input className={inputCls} required value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} /></Field>
+            <Field label="Date of Birth" required><input type="date" className={inputCls} required value={form.dateOfBirth} onChange={(e) => setForm({ ...form, dateOfBirth: e.target.value })} /></Field>
+            <Field label="Gender" required>
+              <select className={inputCls} value={form.gender} onChange={(e) => setForm({ ...form, gender: e.target.value })}>
+                <option>Male</option><option>Female</option><option>Other</option>
+              </select>
+            </Field>
+            <Field label="Father's Name" required><input className={inputCls} required value={form.fatherName} onChange={(e) => setForm({ ...form, fatherName: e.target.value })} /></Field>
+            <Field label="Mother's Name" required><input className={inputCls} required value={form.motherName} onChange={(e) => setForm({ ...form, motherName: e.target.value })} /></Field>
+            <Field label="Guardian Phone" required><input className={inputCls} required value={form.guardianPhone} onChange={(e) => setForm({ ...form, guardianPhone: e.target.value })} /></Field>
+            <Field label="Academic Session" required>
+              <select className={inputCls} required value={form.sessionId} onChange={(e) => setForm({ ...form, sessionId: e.target.value })}>
+                {sessions.map((s) => <option key={s._id} value={s._id}>{s.name}</option>)}
+              </select>
+            </Field>
+            <Field label="Class" required>
+              <select className={inputCls} required value={form.classId} onChange={(e) => setForm({ ...form, classId: e.target.value, sectionId: '' })}>
+                <option value="">Select Class</option>
+                {classes.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}
+              </select>
+            </Field>
+            <Field label="Section" required>
+              <select className={inputCls} required value={form.sectionId} onChange={(e) => setForm({ ...form, sectionId: e.target.value })}>
+                <option value="">Select Section</option>
+                {sections.filter((s) => s.classId?._id === form.classId).map((s) => (
+                  <option key={s._id} value={s._id}>Section {s.name} ({s.stream})</option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          <Field label="Address" required><textarea rows={2} className={inputCls} required value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} /></Field>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button>
+            <Button type="submit">Save Student</Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Digital Student Profile Modal */}
+      <Modal
+        open={Boolean(detail)}
+        onClose={() => setDetail(null)}
+        title={detail ? `Digital Student Profile — ${detail.student.studentId}` : 'Profile'}
+        maxWidthClass="max-w-4xl"
+      >
+        {detail && (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-slate-200">
+              <div>
+                <h2 className="text-xl font-bold text-navy-900">{detail.student.fullName}</h2>
+                <p className="text-xs text-slate-600">
+                  {detail.student.classId?.name} - Section {detail.student.sectionId?.name} ({detail.student.stream}) • Session {detail.student.sessionId?.name}
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <StatusBadge status={detail.student.status} />
+                <Button size="sm" onClick={() => downloadProtectedFile(`/students/${detail.student._id}/pdf`, `${detail.student.studentId}-profile.pdf`)}>
+                  <FileDown className="w-3.5 h-3.5" /> Profile PDF
+                </Button>
+              </div>
+            </div>
+
+            <div className="grid sm:grid-cols-4 gap-3 text-xs">
+              <div className="p-3 rounded-lg bg-portal-sky/70 border border-blue-200"><strong className="block text-navy-900">Attendance</strong><span className="text-lg font-extrabold">{detail.attendanceSummary?.percentage ?? 0}%</span></div>
+              <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200"><strong className="block text-emerald-900">Present Days</strong><span className="text-lg font-extrabold">{detail.attendanceSummary?.present ?? 0}</span></div>
+              <div className="p-3 rounded-lg bg-red-50 border border-red-200"><strong className="block text-red-900">Absent Days</strong><span className="text-lg font-extrabold">{detail.attendanceSummary?.absent ?? 0}</span></div>
+              <div className="p-3 rounded-lg bg-amber-50 border border-amber-200"><strong className="block text-amber-900">Leave Days</strong><span className="text-lg font-extrabold">{detail.attendanceSummary?.leave ?? 0}</span></div>
+            </div>
+
+            <div className="grid sm:grid-cols-3 gap-3 text-xs bg-slate-50 p-4 rounded-xl border border-slate-200">
+              <div><strong className="text-slate-500 block">Admission No.</strong>{detail.student.admissionNumber}</div>
+              <div><strong className="text-slate-500 block">Date of Birth</strong>{formatDate(detail.student.dateOfBirth)}</div>
+              <div><strong className="text-slate-500 block">Category / Blood</strong>{detail.student.category} / {detail.student.bloodGroup || '-'}</div>
+              <div><strong className="text-slate-500 block">Father Name</strong>{detail.student.fatherName}</div>
+              <div><strong className="text-slate-500 block">Mother Name</strong>{detail.student.motherName}</div>
+              <div><strong className="text-slate-500 block">Guardian Phone</strong>{detail.student.guardianPhone}</div>
+              <div className="sm:col-span-3"><strong className="text-slate-500 block">Address</strong>{detail.student.address}</div>
+            </div>
+
+            {/* Results */}
+            <div>
+              <h3 className="text-sm font-bold text-navy-900 mb-2">Examination Results</h3>
+              {(detail.results || []).length === 0 ? (
+                <p className="text-xs text-slate-500">No published examination results yet.</p>
+              ) : (
+                <div className="space-y-2">
+                  {detail.results.map((r: any) => (
+                    <div key={r._id} className="p-3 rounded-lg border border-slate-200 flex items-center justify-between gap-2 text-xs">
+                      <div>
+                        <p className="font-bold text-slate-900">{r.examId?.name}</p>
+                        <p className="text-slate-600">{r.totalMarks}/{r.maxMarks} ({r.percentage}%) • Grade {r.grade} {r.rank ? `• Rank #${r.rank}` : ''}</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <StatusBadge status={r.overallStatus} />
+                        <Button size="sm" variant="outline" onClick={() => downloadProtectedFile(`/results/${r._id}/pdf`, `report-card-${detail.student.studentId}.pdf`)}>
+                          Report PDF
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Documents */}
+            {(detail.documents || []).length > 0 && (
+              <div>
+                <h3 className="text-sm font-bold text-navy-900 mb-2">Uploaded Documents</h3>
+                <div className="grid sm:grid-cols-2 gap-2">
+                  {detail.documents.map((d: any) => (
+                    <div key={d._id} className="p-3 rounded-lg border border-slate-200 flex items-center justify-between text-xs">
+                      <span className="truncate font-medium">{d.originalName}</span>
+                      <Button size="sm" variant="outline" onClick={() => setPreviewDoc(d)}>Open</Button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Activity Timeline */}
+            <div>
+              <h3 className="text-sm font-bold text-navy-900 mb-2">Activity Timeline</h3>
+              <ul className="space-y-1.5 border-l-2 border-slate-200 pl-3 text-xs">
+                {(detail.student.timeline || []).map((t: any, i: number) => (
+                  <li key={i}>
+                    <strong className="text-navy-900">{t.action}:</strong> {t.note}{' '}
+                    <span className="text-slate-400">({formatDateTime(t.date)})</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {isAdmin && detail.student.status === 'active' && (
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+                <Button size="sm" variant="outline" onClick={() => handleStatusChange(detail.student._id, 'archived')}>Archive Student</Button>
+                <Button size="sm" variant="danger" onClick={() => handleStatusChange(detail.student._id, 'transferred')}>Mark Transferred</Button>
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
+
+      <DocumentPreviewModal doc={previewDoc} onClose={() => setPreviewDoc(null)} />
+    </div>
+  );
+};
