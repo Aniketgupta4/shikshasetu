@@ -18,11 +18,15 @@ app.use(
   })
 );
 
-const allowedOrigins = env.corsOrigin.split(',').map((s) => s.trim());
+const allowedOrigins = env.corsOrigin
+  .split(',')
+  .map((s) => s.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
 app.use(
   cors({
     origin: (origin, cb) => {
-      if (!origin || allowedOrigins.includes(origin)) return cb(null, true);
+      const normalized = origin ? origin.replace(/\/+$/, '') : '';
+      if (!origin || allowedOrigins.includes(normalized)) return cb(null, true);
       return cb(new Error('CORS origin not allowed'));
     },
     credentials: true,

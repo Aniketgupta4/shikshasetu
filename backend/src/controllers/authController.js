@@ -9,21 +9,23 @@ import { logAudit } from '../utils/audit.js';
 import { sendEmail } from '../utils/mailer.js';
 import { hashToken, signAccessToken, signRefreshToken } from '../middleware/auth.js';
 
-function setAuthCookies(res, accessToken, refreshToken) {
+function getCookieOptions(extra = {}) {
   const isProd = env.nodeEnv === 'production';
-  res.cookie('ss_access_token', accessToken, {
+  return {
     httpOnly: true,
-    sameSite: 'lax',
+    sameSite: isProd ? 'none' : 'lax',
     secure: isProd,
-    maxAge: 30 * 60 * 1000,
-  });
-  res.cookie('ss_refresh_token', refreshToken, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: isProd,
-    maxAge: 7 * 24 * 60 * 60 * 1000,
-    path: '/api/auth',
-  });
+    ...extra,
+  };
+}
+
+function setAuthCookies(res, accessToken, refreshToken) {
+  res.cookie('ss_access_token', accessToken, getCookieOptions({ maxAge: 30 * 60 * 1000 }));
+  res.cookie(
+    'ss_refresh_token',
+    refreshToken,
+    getCookieOptions({ maxAge: 7 * 24 * 60 * 60 * 1000, path: '/api/auth' })
+  );
 }
 
 async function sanitizeUserPayload(user) {
@@ -196,8 +198,8 @@ export const logout = asyncHandler(async (req, res) => {
       // ignore invalid token on logout
     }
   }
-  res.clearCookie('ss_access_token');
-  res.clearCookie('ss_refresh_token', { path: '/api/auth' });
+  res.clearCookie('ss_access_token', getCookieOptions());
+  res.clearCookie('ss_refresh_token', getCookieOptions({ path: '/api/auth' }));
   return sendSuccess(res, null, 'Logged out successfully');
 });
 

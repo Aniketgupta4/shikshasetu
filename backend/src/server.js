@@ -6,9 +6,9 @@ import { ensureUploadRoot } from './config/storage.js';
 async function bootstrap() {
   ensureUploadRoot();
   await connectDB();
-  console.log(`MongoDB connected: ${env.mongoUri}`);
+  console.log('MongoDB connected successfully');
   app.listen(env.port, () => {
-    console.log(`ShikshaSetu API running on http://localhost:${env.port}`);
+    console.log(`ShikshaSetu API running on port ${env.port}`);
   });
 }
 
