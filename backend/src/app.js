@@ -41,6 +41,16 @@ if (env.nodeEnv !== 'test') {
 }
 app.use('/api', generalLimiter);
 
+app.get('/', (_req, res) => {
+  res.json({
+    success: true,
+    service: 'ShikshaSetu API',
+    status: 'running',
+    health: '/api/health',
+    apiBase: '/api',
+  });
+});
+
 // API Routes (private uploads are NEVER served via express.static)
 app.use('/api', apiRoutes);
 
