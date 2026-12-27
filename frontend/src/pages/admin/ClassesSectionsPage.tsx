@@ -10,6 +10,7 @@ export const ClassesSectionsPage: React.FC = () => {
   const [classes, setClasses] = useState<any[]>([]);
   const [sections, setSections] = useState<any[]>([]);
   const [subjects, setSubjects] = useState<any[]>([]);
+  const [teachers, setTeachers] = useState<any[]>([]);
   const [tab, setTab] = useState<'classes' | 'sections' | 'subjects' | 'sessions'>('classes');
 
   const [secModal, setSecModal] = useState(false);
@@ -22,18 +23,30 @@ export const ClassesSectionsPage: React.FC = () => {
   const [sesForm, setSesForm] = useState({ name: '', startDate: '', endDate: '', isCurrent: false });
 
   const load = async () => {
-    const [ses, cls, sec, sub] = await Promise.all([
+    const [ses, cls, sec, sub, tch] = await Promise.all([
       api.get('/academic/sessions'),
       api.get('/academic/classes'),
       api.get('/academic/sections'),
       api.get('/academic/subjects'),
+      api.get('/teachers').catch(() => ({ data: { data: [] } })),
     ]);
     setSessions(ses.data.data || []);
     setClasses(cls.data.data || []);
     setSections(sec.data.data || []);
     setSubjects(sub.data.data || []);
+    setTeachers(tch.data?.data?.items || tch.data?.data || []);
     const cur = (ses.data.data || []).find((x: any) => x.isCurrent);
     if (cur) setSecForm((p) => ({ ...p, sessionId: p.sessionId || cur._id }));
+  };
+
+  const assignClassTeacher = async (sectionId: string, teacherProfileId: string) => {
+    try {
+      await api.put(`/academic/sections/${sectionId}`, { classTeacherId: teacherProfileId || null });
+      toast.success('Class Teacher updated! Student leaves for this section will now route to them.');
+      load();
+    } catch (err) {
+      toast.error(getApiError(err));
+    }
   };
 
   useEffect(() => { load(); }, []);
@@ -139,7 +152,21 @@ export const ClassesSectionsPage: React.FC = () => {
                     <td className="font-bold text-navy-900">Section {s.name}</td>
                     <td>{s.stream}</td>
                     <td>{s.roomNumber || '-'}</td>
-                    <td>{s.classTeacherId?.userId?.name || <span className="text-slate-400">Unassigned</span>}</td>
+                    <td>
+                      <select
+                        aria-label={`Assign Class Teacher for ${s.classId?.name} ${s.name}`}
+                        value={s.classTeacherId?._id || s.classTeacherId || ''}
+                        onChange={(e) => assignClassTeacher(s._id, e.target.value)}
+                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-navy-900 min-w-[170px]"
+                      >
+                        <option value="">Unassigned</option>
+                        {teachers.map((t) => (
+                          <option key={t._id} value={t._id}>
+                            {t.userId?.name || t.name}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
                     <td>{s.studentCount} / {s.capacity}</td>
                   </tr>
                 ))}

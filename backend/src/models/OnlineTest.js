@@ -23,7 +23,8 @@ const onlineTestSchema = new mongoose.Schema(
     sessionId: { type: mongoose.Schema.Types.ObjectId, ref: 'AcademicSession', required: true },
     classId: { type: mongoose.Schema.Types.ObjectId, ref: 'Class', required: true, index: true },
     sectionId: { type: mongoose.Schema.Types.ObjectId, ref: 'Section', default: null }, // null = all sections of class
-    subjectId: { type: mongoose.Schema.Types.ObjectId, ref: 'Subject', required: true },
+    subjectId: { type: mongoose.Schema.Types.ObjectId, ref: 'Subject', default: null }, // null for Super Admin Special Tests
+    isSpecialTest: { type: Boolean, default: false },
     title: { type: String, required: true, trim: true },
     titleHi: { type: String, trim: true, default: '' },
     description: { type: String, default: '' },

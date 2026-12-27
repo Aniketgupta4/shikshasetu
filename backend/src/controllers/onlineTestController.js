@@ -137,10 +137,12 @@ export const createOnlineTest = asyncHandler(async (req, res) => {
   } = req.body;
 
   if (req.user.role === 'teacher') {
-    if (!teacherHasSubjectAccess(req.teacherProfile, classId, sectionId || undefined, subjectId)) {
+    if (!subjectId || !teacherHasSubjectAccess(req.teacherProfile, classId, sectionId || undefined, subjectId)) {
       throw new ApiError(403, 'You can only create tests for your assigned classes and subjects.');
     }
   }
+  const cleanSubjectId = subjectId && String(subjectId).trim() ? subjectId : null;
+  const isSpecialTest = req.user.role === 'super_admin' && !cleanSubjectId;
 
   const computedTotal = Array.isArray(questions) && questions.length
     ? questions.reduce((s, q) => s + Number(q.marks || 0), 0)
@@ -158,7 +160,8 @@ export const createOnlineTest = asyncHandler(async (req, res) => {
     sessionId,
     classId,
     sectionId: sectionId || null,
-    subjectId,
+    subjectId: cleanSubjectId,
+    isSpecialTest,
     title,
     titleHi: titleHi || '',
     description: description || '',

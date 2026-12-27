@@ -5,10 +5,12 @@ import {
   LeaveApplication,
   Attendance,
   Student,
+  Section,
   TeacherProfile,
   AcademicSession,
   School,
 } from '../models/index.js';
+import { notifyUsers } from '../utils/notify.js';
 import { isCloudinaryConfigured, uploadBufferToCloudinary, deleteFromCloudinary } from '../config/cloudinary.js';
 import { saveCmsFile, deleteCmsFile } from '../config/cmsStorage.js';
 import { generateTablePdf } from '../utils/pdfExcel.js';
@@ -202,8 +204,8 @@ export const listStudyMaterials = asyncHandler(async (req, res) => {
     filter.$or = children.map((c) => ({ classId: c.classId }));
     filter.isPublished = true;
   } else if (req.user.role === 'teacher') {
-    const prof = await TeacherProfile.findOne({ userId: req.user._id, schoolId: req.schoolId }).lean();
-    const classIds = (prof?.assignedClasses || []).map((a) => a.classId);
+    const prof = req.teacherProfile || (await TeacherProfile.findOne({ userId: req.user._id, schoolId: req.schoolId }).lean());
+    const classIds = (prof?.assignments || []).map((a) => a.classId);
     if (classIds.length) filter.$or = [{ uploadedBy: req.user._id }, { classId: { $in: classIds } }];
     else filter.uploadedBy = req.user._id;
   }
@@ -354,21 +356,32 @@ export const gradeSubmission = asyncHandler(async (req, res) => {
 
 export const listLeaves = asyncHandler(async (req, res) => {
   const filter = { schoolId: req.schoolId };
-  if (req.user.role === 'parent') {
+  if (req.user.role === 'super_admin') {
+    // Student leave requests go strictly to the student's Class Teacher, NOT Super Admin!
+    filter.applicantType = 'teacher';
+  } else if (req.user.role === 'parent') {
     const children = await Student.find({ parentUserId: req.user._id, schoolId: req.schoolId }).select('_id').lean();
     filter.studentId = { $in: children.map((c) => c._id) };
   } else if (req.user.role === 'student') {
     const stu = await Student.findOne({ userId: req.user._id, schoolId: req.schoolId }).select('_id').lean();
     filter.studentId = stu?._id || null;
   } else if (req.user.role === 'teacher') {
-    const prof = await TeacherProfile.findOne({ userId: req.user._id, schoolId: req.schoolId }).lean();
-    const classIds = (prof?.assignedClasses || []).map((a) => a.classId);
-    filter.$or = [{ teacherUserId: req.user._id }, ...(classIds.length ? [{ applicantType: 'student', classId: { $in: classIds } }] : [])];
+    const prof = req.teacherProfile || (await TeacherProfile.findOne({ userId: req.user._id, schoolId: req.schoolId }).lean());
+    const mySections = prof
+      ? await Section.find({ schoolId: req.schoolId, classTeacherId: prof._id }).select('_id').lean()
+      : [];
+    const mySectionIds = mySections.map((s) => s._id);
+    filter.$or = [
+      { teacherUserId: req.user._id },
+      { applicantType: 'student', assignedClassTeacherUserId: req.user._id },
+      ...(mySectionIds.length ? [{ applicantType: 'student', sectionId: { $in: mySectionIds } }] : []),
+    ];
   }
 
   const items = await LeaveApplication.find(filter)
-    .populate('studentId', 'fullName studentId rollNumber')
+    .populate('studentId', 'fullName studentId rollNumber guardianPhone')
     .populate('teacherUserId', 'name email')
+    .populate('assignedClassTeacherUserId', 'name email')
     .populate('classId', 'name')
     .populate('sectionId', 'name')
     .sort({ createdAt: -1 })
@@ -395,6 +408,8 @@ export const createLeave = asyncHandler(async (req, res) => {
     status: 'Pending',
   };
 
+  let notifyTeacherUserId = null;
+
   if (req.user.role === 'teacher') {
     payload.applicantType = 'teacher';
     payload.teacherUserId = req.user._id;
@@ -416,6 +431,20 @@ export const createLeave = asyncHandler(async (req, res) => {
         : await Student.findOne({ parentUserId: req.user._id, schoolId: req.schoolId }).lean();
     }
     if (!stu) throw new ApiError(404, 'No linked student found for leave application.');
+
+    // Route strictly to that student's Section Class Teacher!
+    const section = await Section.findById(stu.sectionId)
+      .populate({ path: 'classTeacherId', populate: { path: 'userId', select: '_id name' } })
+      .lean();
+    const classTeacherProfile = section?.classTeacherId;
+    const classTeacherUserId = classTeacherProfile?.userId?._id || null;
+    if (!classTeacherUserId) {
+      throw new ApiError(
+        400,
+        'No Class Teacher is assigned to this class section yet. Please ask the Headmaster to assign a Class Teacher in Classes & Sections.'
+      );
+    }
+
     const overlap = await LeaveApplication.findOne({
       schoolId: req.schoolId,
       studentId: stu._id,
@@ -428,11 +457,26 @@ export const createLeave = asyncHandler(async (req, res) => {
     payload.studentId = stu._id;
     payload.classId = stu.classId;
     payload.sectionId = stu.sectionId;
+    payload.assignedClassTeacherId = classTeacherProfile._id;
+    payload.assignedClassTeacherUserId = classTeacherUserId;
+    notifyTeacherUserId = classTeacherUserId;
   }
 
   const doc = await LeaveApplication.create(payload);
-  await logAudit({ req, action: 'LEAVE_APPLIED', entityType: 'LeaveApplication', entityId: doc._id, details: { applicantType: doc.applicantType, startDate, endDate } });
-  return sendSuccess(res, doc, 'Leave application submitted.', 201);
+
+  if (notifyTeacherUserId) {
+    await notifyUsers({
+      schoolId: req.schoolId,
+      userIds: [notifyTeacherUserId],
+      title: 'New Student Leave Request',
+      message: `A leave request (${String(startDate).slice(0, 10)} to ${String(endDate).slice(0, 10)}) has been submitted for your class.`,
+      type: 'leave',
+      link: '/teacher/leaves',
+    });
+  }
+
+  await logAudit({ req, action: 'LEAVE_APPLIED', entityType: 'LeaveApplication', entityId: doc._id, details: { applicantType: doc.applicantType, startDate, endDate, routedToClassTeacher: Boolean(notifyTeacherUserId) } });
+  return sendSuccess(res, doc, 'Leave application submitted to Class Teacher.', 201);
 });
 
 export const decideLeave = asyncHandler(async (req, res) => {
@@ -446,6 +490,25 @@ export const decideLeave = asyncHandler(async (req, res) => {
   // Only Headmaster can approve teacher leaves
   if (leave.applicantType === 'teacher' && req.user.role !== 'super_admin' && status !== 'Cancelled') {
     throw new ApiError(403, 'Only Headmaster can approve or reject teacher leave applications.');
+  }
+  // Only the student's assigned Class Teacher can approve/reject student leaves
+  if (leave.applicantType === 'student' && status !== 'Cancelled') {
+    if (req.user.role !== 'teacher') {
+      throw new ApiError(403, 'Student leave requests are handled exclusively by the student\'s Class Teacher.');
+    }
+    const isAssigned =
+      String(leave.assignedClassTeacherUserId) === String(req.user._id) ||
+      Boolean(
+        req.teacherProfile &&
+          (await Section.exists({
+            _id: leave.sectionId,
+            schoolId: req.schoolId,
+            classTeacherId: req.teacherProfile._id,
+          }))
+      );
+    if (!isAssigned) {
+      throw new ApiError(403, 'Only the assigned Class Teacher for this student\'s section may decide this leave request.');
+    }
   }
   if (status === 'Cancelled' && String(leave.submittedByUserId) !== String(req.user._id) && req.user.role !== 'super_admin') {
     throw new ApiError(403, 'Not authorized to cancel this leave.');

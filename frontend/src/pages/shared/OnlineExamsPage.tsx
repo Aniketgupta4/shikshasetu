@@ -397,7 +397,7 @@ export const OnlineExamsPage: React.FC = () => {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h2 className="font-extrabold text-navy-900 text-base">{lang === 'hi' && t.titleHi ? t.titleHi : t.title}</h2>
-                  <p className="text-xs font-semibold text-orange-600 mt-0.5">{t.classId?.name} {t.sectionId ? `- Sec ${t.sectionId.name}` : '(All Sections)'} • {t.subjectId?.name}</p>
+                  <p className="text-xs font-semibold text-orange-600 mt-0.5">{t.classId?.name} {t.sectionId ? `- Sec ${t.sectionId.name}` : '(All Sections)'} • {t.subjectId?.name || (t.isSpecialTest ? 'Special Test' : 'General')}</p>
                 </div>
                 <StatusBadge status={t.windowState || t.status} />
               </div>
@@ -464,7 +464,7 @@ export const OnlineExamsPage: React.FC = () => {
                 <tbody>
                   {myResults.map((r) => (
                     <tr key={r._id}>
-                      <td className="font-bold text-navy-900">{r.testId?.title}<span className="block text-[11px] font-normal text-slate-500">{r.testId?.subjectId?.name}</span></td>
+                      <td className="font-bold text-navy-900">{r.testId?.title}<span className="block text-[11px] font-normal text-slate-500">{r.testId?.subjectId?.name || 'Special Test'}</span></td>
                       <td>{r.studentId?.fullName}</td>
                       <td className="font-bold">{r.totalScore}/{r.totalMarks}</td>
                       <td>{r.percentage}%</td>
@@ -502,9 +502,9 @@ export const OnlineExamsPage: React.FC = () => {
                 {sections.filter((s) => s.classId?._id === form.classId).map((s) => <option key={s._id} value={s._id}>Sec {s.name}</option>)}
               </select>
             </Field>
-            <Field label="Subject" required>
-              <select className={inputCls} required value={form.subjectId} onChange={(e) => setForm({ ...form, subjectId: e.target.value })}>
-                <option value="">Select Subject</option>
+            <Field label={user?.role === 'super_admin' ? 'Subject (Optional — blank for Special Test)' : 'Subject'} required={user?.role !== 'super_admin'}>
+              <select className={inputCls} required={user?.role !== 'super_admin'} value={form.subjectId} onChange={(e) => setForm({ ...form, subjectId: e.target.value })}>
+                <option value="">{user?.role === 'super_admin' ? 'No Subject / Special Test (General)' : 'Select Subject'}</option>
                 {subjects.map((sub) => <option key={sub._id} value={sub._id}>{sub.name}</option>)}
               </select>
             </Field>

@@ -13,7 +13,6 @@ export const LeaveApplicationsPage: React.FC = () => {
   const { lang } = useLanguage();
   const toast = useToast();
   const canApply = user?.role === 'parent' || user?.role === 'student' || user?.role === 'teacher';
-  const canApprove = user?.role === 'super_admin' || user?.role === 'teacher';
 
   const [items, setItems] = useState<any[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
@@ -67,11 +66,23 @@ export const LeaveApplicationsPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={lang === 'hi' ? 'अवकाश आवेदन (छुट्टी प्रबंधन)' : 'Leave Applications'}
+        title={
+          user?.role === 'super_admin'
+            ? (lang === 'hi' ? 'शिक्षक अवकाश आवेदन' : 'Faculty Leave Applications')
+            : (lang === 'hi' ? 'अवकाश आवेदन (छुट्टी प्रबंधन)' : 'Leave Applications')
+        }
         subtitle={
-          lang === 'hi'
-            ? 'विद्यार्थी और शिक्षक अवकाश आवेदन। स्वीकृति मिलने पर विद्यार्थी उपस्थिति में स्वतः "अवकाश" दर्ज हो जाता है।'
-            : 'Student & teacher leave requests. Approved student leaves auto-sync to attendance as "Leave".'
+          user?.role === 'super_admin'
+            ? (lang === 'hi'
+                ? 'यहाँ केवल शिक्षकों के अवकाश आवेदन आते हैं। विद्यार्थियों के अवकाश सीधे उनके क्लास टीचर को जाते हैं।'
+                : 'Headmaster reviews Teacher leave requests only. Student leave requests are routed directly to their Section Class Teacher.')
+            : user?.role === 'teacher'
+            ? (lang === 'hi'
+                ? 'आपके अपने अवकाश आवेदन + आपकी क्लास के विद्यार्थियों के अवकाश अनुरोध (क्लास टीचर के रूप में)।'
+                : 'Manage your own leave requests plus student leave requests assigned to you as Class Teacher.')
+            : (lang === 'hi'
+                ? 'विद्यार्थी के अवकाश आवेदन सीधे आपके क्लास टीचर को भेजे जाते हैं। स्वीकृति के बाद उपस्थिति में स्वतः "अवकाश" दर्ज होगा।'
+                : 'Student leave requests are sent directly to your assigned Class Teacher and auto-sync to Attendance on approval.')
         }
         actions={
           canApply ? (
@@ -94,8 +105,8 @@ export const LeaveApplicationsPage: React.FC = () => {
             const phone = lv.applicantType === 'teacher' ? '' : lv.studentId?.guardianPhone || '';
             const allowDecide =
               lv.status === 'Pending' &&
-              canApprove &&
-              (user?.role === 'super_admin' || lv.applicantType === 'student');
+              ((lv.applicantType === 'teacher' && user?.role === 'super_admin') ||
+                (lv.applicantType === 'student' && user?.role === 'teacher'));
             return (
               <Card key={lv._id} className="p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div className="space-y-1">
@@ -109,6 +120,11 @@ export const LeaveApplicationsPage: React.FC = () => {
                   <p className="text-xs text-slate-600">
                     {formatDate(lv.startDate)} → {formatDate(lv.endDate)} • {lv.reason}
                   </p>
+                  {lv.applicantType === 'student' && lv.assignedClassTeacherUserId?.name && (
+                    <p className="text-[11px] font-semibold text-navy-900">
+                      {lang === 'hi' ? 'क्लास टीचर:' : 'Class Teacher:'} {lv.assignedClassTeacherUserId.name}
+                    </p>
+                  )}
                   {lv.attendanceSyncedDates?.length > 0 && (
                     <p className="text-[11px] font-semibold text-emerald-700">
                       {lang === 'hi'

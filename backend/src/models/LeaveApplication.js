@@ -9,6 +9,8 @@ const leaveApplicationSchema = new mongoose.Schema(
     submittedByUserId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     classId: { type: mongoose.Schema.Types.ObjectId, ref: 'Class', default: null },
     sectionId: { type: mongoose.Schema.Types.ObjectId, ref: 'Section', default: null },
+    assignedClassTeacherId: { type: mongoose.Schema.Types.ObjectId, ref: 'TeacherProfile', default: null, index: true },
+    assignedClassTeacherUserId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null, index: true },
     leaveType: {
       type: String,
       enum: ['Medical', 'Personal', 'Family', 'Emergency', 'Casual', 'Official', 'Other'],
