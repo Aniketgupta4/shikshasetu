@@ -10,23 +10,42 @@ import {
   LineChart,
   Line,
 } from 'recharts';
-import { Users, CheckCircle2, XCircle, AlertTriangle, Download, FileDown } from 'lucide-react';
+import { Users, CheckCircle2, XCircle, AlertTriangle, Download, FileDown, MessageCircle } from 'lucide-react';
 import { api } from '../../services/api';
+import { useLanguage } from '../../i18n/LanguageContext';
 import { Card, PageHeader, StatCard, Button, SkeletonCards } from '../../components/ui';
 import { downloadProtectedFile } from '../../utils/format';
 
 export const AttendanceAnalyticsPage: React.FC = () => {
+  const { lang } = useLanguage();
+  const hi = lang === 'hi';
   const [data, setData] = useState<any>(null);
+  const [lowAlerts, setLowAlerts] = useState<any[]>([]);
+  const [threshold, setThreshold] = useState(75);
   const [loading, setLoading] = useState(true);
   const [month, setMonth] = useState('');
 
   useEffect(() => {
     setLoading(true);
-    api
-      .get('/attendance/analytics', { params: { month: month || undefined } })
-      .then((r) => setData(r.data.data))
+    Promise.all([
+      api.get('/attendance/analytics', { params: { month: month || undefined } }),
+      api.get('/attendance/low-attendance', { params: { threshold, month: month || undefined } }),
+    ])
+      .then(([a, l]) => {
+        setData(a.data.data);
+        setLowAlerts(l.data.data?.students || []);
+      })
       .finally(() => setLoading(false));
-  }, [month]);
+  }, [month, threshold]);
+
+  const openWaWarning = (s: any) => {
+    const cleanPhone = String(s.guardianPhone || '').replace(/\D/g, '');
+    const waPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
+    const msg = hi
+      ? `नमस्ते अभिभावक,\nआपके बच्चे ${s.fullName} (${s.className} - ${s.sectionName}) की उपस्थिति कम होकर ${s.percentage}% (${s.present}/${s.total} दिन) रह गई है, जो अनिवार्य ${threshold}% से कम है।\nकृपया बच्चे को नियमित रूप से विद्यालय भेजें।\n— ShikshaSetu विद्यालय प्रशासन`
+      : `Dear Parent,\nYour child ${s.fullName} (${s.className} - ${s.sectionName}) currently has ${s.percentage}% attendance (${s.present}/${s.total} days), which is below the required ${threshold}%.\nPlease ensure regular attendance.\n— ShikshaSetu School Administration`;
+    window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+  };
 
   if (loading && !data) {
     return (
@@ -67,7 +86,7 @@ export const AttendanceAnalyticsPage: React.FC = () => {
         <StatCard label="Enrolled Students" value={ov.enrolledStudents ?? 0} icon={<Users className="w-5 h-5" />} accent="navy" />
         <StatCard label="Overall Attendance" value={`${ov.percentage ?? 0}%`} sub={`${ov.present ?? 0} / ${ov.totalRecords ?? 0} marks`} icon={<CheckCircle2 className="w-5 h-5" />} accent="emerald" />
         <StatCard label="Total Absences" value={ov.absent ?? 0} sub={`Approved Leave: ${ov.leave ?? 0}`} icon={<XCircle className="w-5 h-5" />} accent="red" />
-        <StatCard label="Low-Attendance Alerts" value={(data?.lowAttendanceAlerts || []).length} sub={`Below ${ov.threshold || 75}% threshold`} icon={<AlertTriangle className="w-5 h-5" />} accent="amber" />
+        <StatCard label="Low-Attendance Alerts" value={lowAlerts.length} sub={`Below ${threshold}% threshold`} icon={<AlertTriangle className="w-5 h-5" />} accent="amber" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -104,24 +123,58 @@ export const AttendanceAnalyticsPage: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <Card className="overflow-hidden">
-          <div className="px-5 py-3.5 bg-red-50 border-b border-red-200">
+          <div className="px-5 py-3.5 bg-red-50 border-b border-red-200 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-red-900 flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4" /> Low Attendance Alerts (&lt; {ov.threshold || 75}%)
+              <AlertTriangle className="w-4 h-4" />
+              {hi ? `कम उपस्थिति अलर्ट (< ${threshold}%)` : `Low Attendance Alerts (< ${threshold}%)`}
             </h2>
+            <select
+              value={threshold}
+              onChange={(e) => setThreshold(Number(e.target.value))}
+              className="rounded border border-red-200 bg-white px-2 py-1 text-xs font-semibold text-red-900"
+            >
+              <option value={75}>&lt; 75%</option>
+              <option value={70}>&lt; 70%</option>
+              <option value={60}>&lt; 60%</option>
+            </select>
           </div>
           <div className="ss-table-wrap">
             <table className="ss-table">
-              <thead><tr><th>Student</th><th>Class</th><th>Present/Total</th><th>%</th></tr></thead>
+              <thead>
+                <tr>
+                  <th>{hi ? 'विद्यार्थी' : 'Student'}</th>
+                  <th>{hi ? 'कक्षा' : 'Class'}</th>
+                  <th>{hi ? 'उपस्थित/कुल' : 'Present/Total'}</th>
+                  <th>%</th>
+                  <th>{hi ? 'चेतावनी' : 'Alert'}</th>
+                </tr>
+              </thead>
               <tbody>
-                {(data?.lowAttendanceAlerts || []).length === 0 ? (
-                  <tr><td colSpan={4} className="text-center text-slate-500 text-xs py-6">No students below threshold!</td></tr>
+                {lowAlerts.length === 0 ? (
+                  <tr><td colSpan={5} className="text-center text-slate-500 text-xs py-6">{hi ? 'कोई विद्यार्थी सीमा से नीचे नहीं है!' : 'No students below threshold!'}</td></tr>
                 ) : (
-                  (data?.lowAttendanceAlerts || []).map((s: any) => (
-                    <tr key={s.studentId}>
-                      <td><p className="font-semibold">{s.fullName}</p><p className="text-[11px] text-slate-500">{s.studentCode}</p></td>
+                  lowAlerts.map((s: any) => (
+                    <tr key={s._id}>
+                      <td><p className="font-semibold">{s.fullName}</p><p className="text-[11px] text-slate-500">{s.studentId}</p></td>
                       <td>{s.className} - {s.sectionName}</td>
                       <td>{s.present}/{s.total}</td>
-                      <td className="font-bold text-red-700">{s.percentage}%</td>
+                      <td>
+                        <span className={`font-bold px-1.5 py-0.5 rounded text-xs ${s.severity === 'critical' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}`}>
+                          {s.percentage}%
+                        </span>
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          onClick={() => openWaWarning(s)}
+                          disabled={!s.guardianPhone}
+                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white px-2.5 py-1 text-[11px] font-semibold transition"
+                          title={hi ? 'अभिभावक को WhatsApp चेतावनी भेजें' : 'Send WhatsApp Warning to Parent'}
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" />
+                          WhatsApp
+                        </button>
+                      </td>
                     </tr>
                   ))
                 )}

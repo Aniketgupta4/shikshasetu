@@ -47,3 +47,6 @@ export { default as TextbookRecord } from './TextbookRecord.js';
 export { default as UniformRecord } from './UniformRecord.js';
 export { default as MidDayMealRecord } from './MidDayMealRecord.js';
 export { default as AlumniTopper } from './AlumniTopper.js';
+export { default as SubstituteAssignment } from './SubstituteAssignment.js';
+export { default as ExamSeatingPlan } from './ExamSeatingPlan.js';
+export { default as QuestionBankItem } from './QuestionBankItem.js';

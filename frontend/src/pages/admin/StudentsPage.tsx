@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { Plus, Search, Download, Eye, FileDown, KeyRound, Copy } from 'lucide-react';
+import { Plus, Search, Download, Eye, FileDown, KeyRound, Copy, Upload, CreditCard } from 'lucide-react';
 import { api, getApiError } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/ui/Toast';
@@ -17,6 +17,7 @@ import {
 } from '../../components/ui';
 import { DocumentPreviewModal } from '../../components/ui/DocumentPreviewModal';
 import { WhatsAppButton } from '../../components/ui/WhatsAppButton';
+import { BulkImportModal } from './BulkImportModal';
 import { formatDate, formatDateTime, downloadProtectedFile } from '../../utils/format';
 
 export const StudentsPage: React.FC = () => {
@@ -33,6 +34,7 @@ export const StudentsPage: React.FC = () => {
   const [filters, setFilters] = useState({ search: '', classId: '', sectionId: '', status: 'active', page: 1 });
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
   const [detail, setDetail] = useState<any | null>(null);
   const [previewDoc, setPreviewDoc] = useState<any | null>(null);
   const [credModalStudent, setCredModalStudent] = useState<any | null>(null);
@@ -152,10 +154,27 @@ export const StudentsPage: React.FC = () => {
             <Button variant="outline" size="sm" onClick={() => downloadProtectedFile('/reports/students/export?format=pdf', 'students.pdf')}>
               <FileDown className="w-4 h-4" /> PDF
             </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                const q = new URLSearchParams();
+                if (filters.classId) q.set('classId', filters.classId);
+                if (filters.sectionId) q.set('sectionId', filters.sectionId);
+                downloadProtectedFile(`/students/bulk/id-cards-pdf${q.toString() ? `?${q}` : ''}`, 'Bulk_Student_ID_Cards.pdf');
+              }}
+            >
+              <CreditCard className="w-4 h-4" /> Bulk ID Cards
+            </Button>
             {isAdmin && (
-              <Button size="sm" onClick={() => setCreateOpen(true)}>
-                <Plus className="w-4 h-4" /> Add Student
-              </Button>
+              <>
+                <Button variant="outline" size="sm" onClick={() => setBulkOpen(true)}>
+                  <Upload className="w-4 h-4" /> Bulk Import
+                </Button>
+                <Button size="sm" onClick={() => setCreateOpen(true)}>
+                  <Plus className="w-4 h-4" /> Add Student
+                </Button>
+              </>
             )}
           </>
         }
@@ -479,6 +498,7 @@ export const StudentsPage: React.FC = () => {
           </form>
         )}
       </Modal>
+      <BulkImportModal open={bulkOpen} onClose={() => setBulkOpen(false)} type="students" onSuccess={load} />
     </div>
   );
 };

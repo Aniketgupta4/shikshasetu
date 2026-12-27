@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { Plus, Search, UserCog, Power } from 'lucide-react';
+import { Plus, Search, UserCog, Power, Upload } from 'lucide-react';
 import { api, getApiError } from '../../services/api';
 import { useToast } from '../../components/ui/Toast';
 import {
@@ -13,6 +13,7 @@ import {
   EmptyState,
   TableSkeleton,
 } from '../../components/ui';
+import { BulkImportModal } from './BulkImportModal';
 
 export const TeachersPage: React.FC = () => {
   const toast = useToast();
@@ -25,6 +26,7 @@ export const TeachersPage: React.FC = () => {
   const [sessions, setSessions] = useState<any[]>([]);
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
   const [tempCreds, setTempCreds] = useState<{ email: string; password: string; emailSent?: boolean; emailReason?: string } | null>(null);
   const [form, setForm] = useState({
     name: '', email: '', phone: '', password: '', designation: 'Assistant Teacher',
@@ -130,9 +132,14 @@ export const TeachersPage: React.FC = () => {
         title="Teacher Management"
         subtitle="Create faculty accounts, generate secure credentials, and assign classes, sections & subjects"
         actions={
-          <Button size="sm" onClick={() => setCreateOpen(true)}>
-            <Plus className="w-4 h-4" /> Add Teacher
-          </Button>
+          <>
+            <Button variant="outline" size="sm" onClick={() => setBulkOpen(true)}>
+              <Upload className="w-4 h-4" /> Bulk Import
+            </Button>
+            <Button size="sm" onClick={() => setCreateOpen(true)}>
+              <Plus className="w-4 h-4" /> Add Teacher
+            </Button>
+          </>
         }
       />
 
@@ -327,6 +334,7 @@ export const TeachersPage: React.FC = () => {
           </div>
         </div>
       </Modal>
+      <BulkImportModal open={bulkOpen} onClose={() => setBulkOpen(false)} type="teachers" onSuccess={load} />
     </div>
   );
 };

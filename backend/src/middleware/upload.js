@@ -28,3 +28,15 @@ export function verifyUploadedFileBuffer(file) {
     throw new ApiError(400, 'File contents do not match the declared file type.');
   }
 }
+
+const SHEET_EXT_RE = /\.(xlsx|csv)$/i;
+export const uploadSpreadsheet = multer({
+  storage,
+  limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    if (SHEET_EXT_RE.test(file.originalname || '')) {
+      return cb(null, true);
+    }
+    return cb(new ApiError(400, 'Invalid file type. Please upload an Excel (.xlsx) or CSV (.csv) file.'));
+  },
+}).single('file');

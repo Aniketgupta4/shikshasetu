@@ -10,6 +10,7 @@ import {
   ClipboardList,
   Award,
   AlertCircle,
+  Sparkles,
 } from 'lucide-react';
 import { api, getApiError } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -35,6 +36,51 @@ export const OnlineExamsPage: React.FC = () => {
 
   // Create Test Modal
   const [createOpen, setCreateOpen] = useState(false);
+  const [qbChapter, setQbChapter] = useState('');
+  const [qbDifficulty, setQbDifficulty] = useState('');
+  const [qbCount, setQbCount] = useState(10);
+  const [qbLoading, setQbLoading] = useState(false);
+  const [qbChapters, setQbChapters] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (createOpen && isStaff) {
+      api.get('/question-bank').then((r) => setQbChapters(r.data.data?.chapters || [])).catch(() => {});
+    }
+  }, [createOpen, isStaff]);
+
+  const handleGenerateFromBank = async () => {
+    setQbLoading(true);
+    try {
+      const { data } = await api.post('/question-bank/random', {
+        classId: form.classId || undefined,
+        subjectId: form.subjectId || undefined,
+        chapter: qbChapter || undefined,
+        difficulty: qbDifficulty || undefined,
+        count: Number(qbCount) || 10,
+      });
+      const picked = (data.data || []).map((q: any) => ({
+        type: q.type || 'mcq',
+        text: q.text,
+        textHi: q.textHi || '',
+        options: q.type === 'true_false' ? ['True', 'False'] : (q.options || ['', '', '', '']),
+        correctAnswer: q.correctAnswer || '',
+        marks: Number(q.marks || 1),
+      }));
+      if (picked.length === 0) {
+        toast.error(lang === 'hi' ? 'चयनित फ़िल्टर के अनुसार प्रश्न बैंक में कोई प्रश्न नहीं मिला।' : 'No matching questions found in Question Bank.');
+        return;
+      }
+      setForm((p: any) => ({
+        ...p,
+        questions: p.questions.length === 1 && !p.questions[0].text.trim() ? picked : [...p.questions, ...picked],
+      }));
+      toast.success(lang === 'hi' ? `प्रश्न बैंक से ${picked.length} रैंडम प्रश्न जोड़े गए।` : `Added ${picked.length} random questions from Question Bank.`);
+    } catch (err) {
+      toast.error(getApiError(err));
+    } finally {
+      setQbLoading(false);
+    }
+  };
   const [form, setForm] = useState<any>({
     title: '',
     titleHi: '',
@@ -528,6 +574,25 @@ export const OnlineExamsPage: React.FC = () => {
           </div>
 
           <div className="space-y-3 pt-2 border-t border-slate-200">
+            <div className="rounded-xl bg-blue-50/70 border border-blue-200 p-3 flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold text-navy-900 flex items-center gap-1 mr-1">
+                <Sparkles className="w-3.5 h-3.5 text-orange-600" /> Auto-Pick from Question Bank:
+              </span>
+              <select className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs" value={qbChapter} onChange={(e) => setQbChapter(e.target.value)}>
+                <option value="">All Chapters</option>
+                {qbChapters.map((ch) => <option key={ch} value={ch}>{ch}</option>)}
+              </select>
+              <select className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs" value={qbDifficulty} onChange={(e) => setQbDifficulty(e.target.value)}>
+                <option value="">Any Level</option>
+                <option value="easy">Easy</option>
+                <option value="medium">Medium</option>
+                <option value="hard">Hard</option>
+              </select>
+              <input type="number" min={1} max={100} className="w-16 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs" value={qbCount} onChange={(e) => setQbCount(Number(e.target.value))} title="Number of random questions" />
+              <Button type="button" size="sm" variant="outline" disabled={qbLoading} onClick={handleGenerateFromBank}>
+                {qbLoading ? 'Picking...' : 'Add Random Qs'}
+              </Button>
+            </div>
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-navy-900">Questions ({form.questions.length})</h3>
               <Button size="sm" variant="outline" onClick={() => setForm({ ...form, questions: [...form.questions, { type: 'mcq', text: '', options: ['', '', '', ''], correctAnswer: '', marks: 5 }] })}>

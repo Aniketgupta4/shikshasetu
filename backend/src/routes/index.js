@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { authenticate, authorize, optionalAuth } from '../middleware/auth.js';
 import { authLimiter, admissionPublicLimiter } from '../middleware/rateLimit.js';
 import { validate } from '../middleware/validate.js';
-import { uploadSingle } from '../middleware/upload.js';
+import { uploadSingle, uploadSpreadsheet } from '../middleware/upload.js';
 import {
   loginSchema,
   registerParentSchema,
@@ -41,6 +41,8 @@ import * as phase1Ctrl from '../controllers/phase1Controller.js';
 import * as phase2Ctrl from '../controllers/phase2Controller.js';
 import * as welfareCtrl from '../controllers/welfareController.js';
 import * as alumniCtrl from '../controllers/alumniController.js';
+import * as opsCtrl from '../controllers/opsController.js';
+import * as qbCtrl from '../controllers/questionBankController.js';
 import { uploadCmsMedia } from '../config/cmsStorage.js';
 
 const router = Router();
@@ -113,6 +115,7 @@ router.put('/teachers/:id', authenticate, authorize('super_admin'), teacherCtrl.
 router.put('/teachers/:id/assignments', authenticate, authorize('super_admin'), teacherCtrl.updateTeacherAssignments);
 
 // Students
+router.get('/students/bulk/id-cards-pdf', authenticate, authorize('super_admin', 'teacher'), opsCtrl.downloadBulkStudentIdCardsPdf);
 router.get('/students', authenticate, authorize('super_admin', 'teacher', 'parent', 'student'), studentCtrl.listStudents);
 router.get('/students/:id', authenticate, authorize('super_admin', 'teacher', 'parent', 'student'), studentCtrl.getStudent);
 router.get('/students/:id/pdf', authenticate, authorize('super_admin', 'teacher', 'parent', 'student'), studentCtrl.downloadStudentPdf);
@@ -190,12 +193,18 @@ router.delete('/documents/:id', authenticate, authorize('super_admin'), docCtrl.
 // Attendance
 router.post('/attendance', authenticate, authorize('super_admin', 'teacher'), validate(attendanceMarkSchema), attCtrl.markAttendance);
 router.patch('/attendance/:id', authenticate, authorize('super_admin', 'teacher'), validate(attendanceEditSchema), attCtrl.editAttendance);
+router.get('/attendance/low-attendance', authenticate, authorize('super_admin', 'teacher'), opsCtrl.getLowAttendanceAlerts);
 router.get('/attendance', authenticate, attCtrl.getAttendanceRecords);
 router.get('/attendance/analytics', authenticate, authorize('super_admin', 'teacher'), attCtrl.getAttendanceAnalytics);
 
 // Examinations, Marks & Results
 router.get('/exams', authenticate, examCtrl.listExams);
 router.post('/exams', authenticate, authorize('super_admin'), examCtrl.createExam);
+router.get('/exams/:examId/admit-cards/bulk-pdf', authenticate, authorize('super_admin', 'teacher'), opsCtrl.downloadBulkAdmitCardsPdf);
+router.get('/exams/:examId/admit-card/:studentId/pdf', authenticate, opsCtrl.downloadSingleAdmitCardPdf);
+router.get('/exams/:examId/seating-plan', authenticate, authorize('super_admin', 'teacher'), opsCtrl.getSeatingPlan);
+router.post('/exams/:examId/seating-plan/generate', authenticate, authorize('super_admin'), opsCtrl.generateSeatingPlan);
+router.get('/exams/:examId/seating-plan/pdf', authenticate, authorize('super_admin', 'teacher'), opsCtrl.downloadSeatingPlanPdf);
 router.get('/exams/:examId/subjects', authenticate, authorize('super_admin', 'teacher'), examCtrl.getExamSubjects);
 router.post('/exams/:examId/subjects', authenticate, authorize('super_admin'), examCtrl.addExamSubject);
 router.get('/marks', authenticate, authorize('super_admin', 'teacher'), examCtrl.getMarksForSubject);
@@ -239,6 +248,25 @@ router.get('/reports/:type/export', authenticate, authorize('super_admin', 'teac
 
 // Online Examinations & Test Portal
 router.get('/online-tests', authenticate, onlineTestCtrl.listOnlineTests);
+
+// Substitute / Proxy Teacher Management (Auto-linked with Approved Teacher Leaves & Timetable)
+router.get('/substitutes/needed', authenticate, authorize('super_admin'), opsCtrl.getNeededSubstitutes);
+router.get('/substitutes', authenticate, authorize('super_admin', 'teacher'), opsCtrl.listSubstitutes);
+router.post('/substitutes', authenticate, authorize('super_admin'), opsCtrl.assignSubstitute);
+router.delete('/substitutes/:id', authenticate, authorize('super_admin'), opsCtrl.deleteSubstitute);
+
+// Bulk Excel/CSV Templates & Imports
+router.get('/bulk/templates/:type', authenticate, authorize('super_admin', 'teacher'), opsCtrl.downloadBulkTemplate);
+router.post('/bulk/import/students', authenticate, authorize('super_admin'), uploadSpreadsheet, opsCtrl.bulkImportStudents);
+router.post('/bulk/import/teachers', authenticate, authorize('super_admin'), uploadSpreadsheet, opsCtrl.bulkImportTeachers);
+
+// Reusable Question Bank & Bulk MCQ Import
+router.get('/question-bank', authenticate, authorize('super_admin', 'teacher'), qbCtrl.listQuestions);
+router.post('/question-bank', authenticate, authorize('super_admin', 'teacher'), qbCtrl.createQuestion);
+router.put('/question-bank/:id', authenticate, authorize('super_admin', 'teacher'), qbCtrl.updateQuestion);
+router.delete('/question-bank/:id', authenticate, authorize('super_admin', 'teacher'), qbCtrl.deleteQuestion);
+router.post('/question-bank/random', authenticate, authorize('super_admin', 'teacher'), qbCtrl.pickRandomQuestions);
+router.post('/question-bank/import', authenticate, authorize('super_admin', 'teacher'), uploadSpreadsheet, qbCtrl.bulkImportQuestions);
 router.get('/online-tests/my-results', authenticate, authorize('student', 'parent'), onlineTestCtrl.listMyPublishedResults);
 router.post('/online-tests', authenticate, authorize('super_admin', 'teacher'), onlineTestCtrl.createOnlineTest);
 router.put('/online-tests/:id', authenticate, authorize('super_admin', 'teacher'), onlineTestCtrl.updateOnlineTest);

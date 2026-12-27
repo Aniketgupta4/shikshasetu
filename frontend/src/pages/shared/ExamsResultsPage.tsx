@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, CheckCircle2, FileDown, Download, Send } from 'lucide-react';
+import { Plus, CheckCircle2, FileDown, Download, Send, LayoutGrid, IdCard } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { api, getApiError } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -34,6 +34,47 @@ export const ExamsResultsPage: React.FC<{ initialTab?: 'exams' | 'marks' | 'resu
   // Results state
   const [resultExamId, setResultExamId] = useState('');
   const [resultsData, setResultsData] = useState<any>({ results: [], analytics: null });
+
+  // Seating Plan Modal state
+  const [seatExam, setSeatExam] = useState<any | null>(null);
+  const [seatPlan, setSeatPlan] = useState<any | null>(null);
+  const [seatStrategy, setSeatStrategy] = useState<'alternating' | 'sequential'>('alternating');
+  const [seatRooms, setSeatRooms] = useState<Array<{ roomName: string; capacity: string }>>([
+    { roomName: 'Room 101', capacity: '30' },
+    { roomName: 'Room 102', capacity: '30' },
+  ]);
+  const [seatSaving, setSeatSaving] = useState(false);
+
+  const openSeatingModal = async (ex: any) => {
+    setSeatExam(ex);
+    try {
+      const { data } = await api.get(`/exams/${ex._id}/seating-plan`);
+      setSeatPlan(data.data);
+      if (data.data?.rooms?.length) {
+        setSeatRooms(data.data.rooms.map((r: any) => ({ roomName: r.roomName, capacity: String(r.capacity) })));
+        setSeatStrategy(data.data.strategy || 'alternating');
+      }
+    } catch {
+      setSeatPlan(null);
+    }
+  };
+
+  const handleGenerateSeating = async () => {
+    if (!seatExam) return;
+    setSeatSaving(true);
+    try {
+      const { data } = await api.post(`/exams/${seatExam._id}/seating-plan/generate`, {
+        strategy: seatStrategy,
+        rooms: seatRooms.filter((r) => r.roomName.trim()).map((r) => ({ roomName: r.roomName.trim(), capacity: Number(r.capacity) || 30 })),
+      });
+      setSeatPlan(data.data);
+      toast.success('Seating plan generated successfully.');
+    } catch (err) {
+      toast.error(getApiError(err));
+    } finally {
+      setSeatSaving(false);
+    }
+  };
 
   const loadExams = async () => {
     const { data } = await api.get('/exams');
@@ -220,9 +261,17 @@ export const ExamsResultsPage: React.FC<{ initialTab?: 'exams' | 'marks' | 'resu
                 <StatusBadge status={ex.status} />
               </div>
               <p className="text-xs text-slate-600">{formatDate(ex.startDate)} – {formatDate(ex.endDate)}</p>
-              <div className="flex items-center justify-between pt-3 border-t border-slate-100 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 text-xs">
                 <span className="text-slate-600">{ex.subjectCount} configured subjects • {ex.publishedResultCount} published results</span>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-1.5">
+                  <Button size="sm" variant="outline" onClick={() => downloadProtectedFile(`/exams/${ex._id}/admit-cards/bulk-pdf`, `AdmitCards-${ex.name.replace(/\s+/g, '_')}.pdf`)}>
+                    <IdCard className="w-3.5 h-3.5" /> Admit Cards PDF
+                  </Button>
+                  {isAdmin && (
+                    <Button size="sm" variant="outline" onClick={() => openSeatingModal(ex)}>
+                      <LayoutGrid className="w-3.5 h-3.5" /> Seating Plan
+                    </Button>
+                  )}
                   {isAdmin && ex.status !== 'Published' && (
                     <Button size="sm" variant="success" onClick={() => handlePublish(ex._id)}>
                       <CheckCircle2 className="w-3.5 h-3.5" /> Publish
@@ -371,9 +420,14 @@ export const ExamsResultsPage: React.FC<{ initialTab?: 'exams' | 'marks' | 'resu
                       <td className="font-bold text-portal-blue">{r.grade}</td>
                       <td><StatusBadge status={r.overallStatus} /></td>
                       <td>
-                        <Button size="sm" variant="outline" onClick={() => downloadProtectedFile(`/results/${r._id}/pdf`, `ReportCard-${r.studentId?.studentId}.pdf`)}>
-                          <FileDown className="w-3.5 h-3.5" /> PDF
-                        </Button>
+                        <div className="flex gap-1.5">
+                          <Button size="sm" variant="outline" onClick={() => downloadProtectedFile(`/exams/${resultExamId || r.examId?._id || r.examId}/admit-card/${r.studentId?._id}/pdf`, `AdmitCard-${r.studentId?.studentId}.pdf`)}>
+                            <IdCard className="w-3.5 h-3.5" /> Admit
+                          </Button>
+                          <Button size="sm" variant="outline" onClick={() => downloadProtectedFile(`/results/${r._id}/pdf`, `ReportCard-${r.studentId?.studentId}.pdf`)}>
+                            <FileDown className="w-3.5 h-3.5" /> PDF
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -404,6 +458,65 @@ export const ExamsResultsPage: React.FC<{ initialTab?: 'exams' | 'marks' | 'resu
           <Field label="Description"><textarea rows={2} className={inputCls} value={examForm.description} onChange={(e) => setExamForm({ ...examForm, description: e.target.value })} /></Field>
           <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button><Button type="submit">Create Exam</Button></div>
         </form>
+      </Modal>
+
+      {/* Seating Plan Generator & Printable PDF Modal */}
+      <Modal open={Boolean(seatExam)} onClose={() => setSeatExam(null)} title={`Exam Seating Plan — ${seatExam?.name || ''}`} maxWidthClass="max-w-3xl">
+        <div className="space-y-4">
+          <div className="grid sm:grid-cols-2 gap-3">
+            <Field label="Seating Strategy">
+              <select className={inputCls} value={seatStrategy} onChange={(e) => setSeatStrategy(e.target.value as any)}>
+                <option value="alternating">Alternating Classes (Anti-Copying)</option>
+                <option value="sequential">Sequential Roll Number Order</option>
+              </select>
+            </Field>
+            <div className="flex items-end justify-end gap-2">
+              <Button size="sm" variant="outline" onClick={() => setSeatRooms((p) => [...p, { roomName: `Room ${101 + p.length}`, capacity: '30' }])}>
+                + Add Room
+              </Button>
+              <Button size="sm" disabled={seatSaving} onClick={handleGenerateSeating}>
+                {seatSaving ? 'Generating...' : 'Generate Plan'}
+              </Button>
+            </div>
+          </div>
+
+          <div className="space-y-2 max-h-40 overflow-auto">
+            {seatRooms.map((rm, idx) => (
+              <div key={idx} className="grid grid-cols-12 gap-2 items-center">
+                <input className={`${inputCls} col-span-6`} value={rm.roomName} onChange={(e) => { const a = [...seatRooms]; a[idx].roomName = e.target.value; setSeatRooms(a); }} placeholder="Room Name" />
+                <input type="number" min={1} className={`${inputCls} col-span-4`} value={rm.capacity} onChange={(e) => { const a = [...seatRooms]; a[idx].capacity = e.target.value; setSeatRooms(a); }} placeholder="Capacity" />
+                <Button size="sm" variant="danger" className="col-span-2" onClick={() => setSeatRooms((p) => p.filter((_, i) => i !== idx))}>Remove</Button>
+              </div>
+            ))}
+          </div>
+
+          {seatPlan && (
+            <div className="border-t border-slate-200 pt-3 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-bold text-navy-900">
+                  Assigned: {seatPlan.totalStudents - (seatPlan.unassignedCount || 0)} / {seatPlan.totalStudents} students
+                  {seatPlan.unassignedCount > 0 && <span className="text-red-600 ml-2">({seatPlan.unassignedCount} unassigned — add more rooms!)</span>}
+                </span>
+                <Button size="sm" variant="outline" onClick={() => downloadProtectedFile(`/exams/${seatExam._id}/seating-plan/pdf`, `SeatingPlan-${seatExam.name.replace(/\s+/g, '_')}.pdf`)}>
+                  <FileDown className="w-3.5 h-3.5" /> Download Seating Plan PDF
+                </Button>
+              </div>
+              <div className="grid sm:grid-cols-2 gap-3 max-h-60 overflow-auto">
+                {(seatPlan.rooms || []).map((rm: any) => (
+                  <div key={rm.roomName} className="rounded-lg border border-slate-200 p-3 bg-slate-50 text-xs">
+                    <p className="font-bold text-navy-900 mb-1.5">{rm.roomName} ({rm.seats.length}/{rm.capacity})</p>
+                    <div className="space-y-0.5 max-h-32 overflow-auto text-[11px] text-slate-700">
+                      {rm.seats.slice(0, 12).map((st: any) => (
+                        <p key={st.seatNumber}><strong>#{st.seatNumber}</strong> — {st.studentName} ({st.className}-{st.sectionName})</p>
+                      ))}
+                      {rm.seats.length > 12 && <p className="text-slate-500 italic">+{rm.seats.length - 12} more seats in PDF...</p>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
       </Modal>
     </div>
   );
