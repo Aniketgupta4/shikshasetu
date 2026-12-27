@@ -297,9 +297,6 @@ export const saveAttemptAnswers = asyncHandler(async (req, res) => {
   if (new Date() > new Date(attempt.expiresAt)) {
     // Auto-submit on expiry!
     const test = await OnlineTest.findById(attempt.testId).lean();
-  if (!test || String(test.createdBy) !== String(req.user._id)) {
-    throw new ApiError(403, 'You can only evaluate attempts for tests created by you.');
-  }
     if (Array.isArray(req.body.answers)) attempt.answers = req.body.answers;
     const { updatedAnswers, objectiveScore, needsManual } = evaluateObjectiveAnswers(test, attempt);
     attempt.answers = updatedAnswers;
@@ -337,9 +334,6 @@ export const submitTestAttempt = asyncHandler(async (req, res) => {
   }
 
   const test = await OnlineTest.findById(attempt.testId).lean();
-  if (!test || String(test.createdBy) !== String(req.user._id)) {
-    throw new ApiError(403, 'You can only evaluate attempts for tests created by you.');
-  }
   const school = await School.findById(req.schoolId).lean();
 
   if (Array.isArray(req.body.answers)) {
