@@ -4,12 +4,17 @@ import { api, getApiError } from '../../services/api';
 import { useToast } from '../../components/ui/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { Button, Card, Field, inputCls } from '../../components/ui';
+import { SeasonalAdmissionSection } from '../../components/ui/SeasonalAdmissionSection';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { pickLang } from '../../utils/i18nHelpers';
 import { CheckCircle2, Upload, FileCheck2, ArrowRight, ArrowLeft } from 'lucide-react';
 
 export const OnlineAdmissionPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const toast = useToast();
   const { user } = useAuth();
+  const { tr, lang } = useLanguage();
   const [meta, setMeta] = useState<any>(null);
+  const [admissionWindow, setAdmissionWindow] = useState<any>(null);
   const [step, setStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [submittedApp, setSubmittedApp] = useState<any>(null);
@@ -37,19 +42,35 @@ export const OnlineAdmissionPage: React.FC<{ embedded?: boolean }> = ({ embedded
   });
 
   useEffect(() => {
-    api.get('/public/school').then((r) => {
-      const d = r.data.data;
+    Promise.all([api.get('/public/school'), api.get('/public/admission-window')]).then(([schoolRes, winRes]) => {
+      const d = schoolRes.data.data;
       setMeta(d);
+      setAdmissionWindow(winRes.data.data);
       const currentSession = d.sessions?.find((s: any) => s.isCurrent) || d.sessions?.[0];
       if (currentSession) {
         setForm((prev) => ({ ...prev, sessionId: currentSession._id }));
       }
-    });
+    }).catch(() => {});
   }, []);
 
   const selectedClass = meta?.classes?.find((c: any) => c._id === form.requestedClassId);
   const showStream = selectedClass && selectedClass.numericLevel >= 11;
-  const requiredDocs = meta?.school?.settings?.requiredDocuments || [];
+  const requiredDocs = admissionWindow?.requiredDocuments?.length
+    ? admissionWindow.requiredDocuments
+    : meta?.school?.settings?.requiredDocuments || [];
+
+  // Block new submissions cleanly when seasonal admission window is NOT open
+  if (admissionWindow && admissionWindow.canSubmitNew === false) {
+    return (
+      <div className={embedded ? 'space-y-6' : 'max-w-4xl mx-auto px-4 py-12 space-y-6 dock-safe'}>
+        <SeasonalAdmissionSection admissionWindow={admissionWindow} />
+        <Card className="p-6 text-center space-y-2 bg-orange-50/40 border-orange-100">
+          <p className="text-sm font-bold text-navy-900">{tr('admission.closedBannerTitle')}</p>
+          <p className="text-xs text-slate-600">{tr('admission.closedBannerNote')}</p>
+        </Card>
+      </div>
+    );
+  }
 
   const handleSubmit = async () => {
     setSubmitting(true);

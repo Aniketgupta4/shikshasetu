@@ -14,18 +14,40 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { logAudit } from '../utils/audit.js';
 import { notifyRole, notifyUsers } from '../utils/notify.js';
 import { generateApplicationId, generateStudentId, generateAdmissionNumber } from '../utils/idGenerator.js';
+import { getActiveAdmissionWindowForSchool } from './admissionSessionController.js';
 
 export const createAdmission = asyncHandler(async (req, res) => {
   const school = req.user
     ? await School.findById(req.schoolId).lean()
     : await School.findOne({ isActive: true }).lean();
   if (!school) throw new ApiError(404, 'Active school not found.');
-  if (school.settings?.admissionsOpen === false) {
-    throw new ApiError(400, 'Online admissions are currently closed.');
+
+  // Enforce server-side seasonal admission window (never blocks existing applications!)
+  const win = await getActiveAdmissionWindowForSchool(school);
+  if (!win.canSubmitNew) {
+    const reasonMap = {
+      Upcoming: `Admissions for session ${win.sessionName || ''} have not opened yet.`,
+      Closed: `Admissions are currently closed${win.sessionName ? ` for session ${win.sessionName}` : ''}.`,
+      'Under Review': `New admissions are paused while submitted applications are under review.`,
+      Completed: `Admissions for session ${win.sessionName || ''} have been completed.`,
+    };
+    throw new ApiError(403, reasonMap[win.status] || 'Online admissions are currently closed.');
   }
 
   const requestedClass = await ClassModel.findOne({ _id: req.body.requestedClassId, schoolId: school._id }).lean();
   if (!requestedClass) throw new ApiError(404, 'Requested class not found.');
+
+  // Check per-class eligibility if configured in the seasonal admission session
+  if (win.configured && win.eligibleClasses?.length > 0) {
+    const rule = win.eligibleClasses.find(
+      (c) =>
+        (c.classId && String(c.classId) === String(requestedClass._id)) ||
+        c.numericLevel === requestedClass.numericLevel
+    );
+    if (rule && rule.enabled === false) {
+      throw new ApiError(400, `Admissions for ${requestedClass.name} are not open in session ${win.sessionName}.`);
+    }
+  }
 
   // Prevent duplicate submission for same student, DOB, session, and mobile
   const dob = new Date(req.body.dateOfBirth);

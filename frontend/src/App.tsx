@@ -52,6 +52,7 @@ import { OnlineExamsPage } from './pages/shared/OnlineExamsPage';
 // Admin ERP Pages
 import { AdminOverview } from './pages/admin/AdminOverview';
 import { AdmissionsPage } from './pages/admin/AdmissionsPage';
+import { AdmissionSessionsPage } from './pages/admin/AdmissionSessionsPage';
 import { StudentsPage } from './pages/admin/StudentsPage';
 import { TeachersPage } from './pages/admin/TeachersPage';
 import { ClassesSectionsPage } from './pages/admin/ClassesSectionsPage';
@@ -144,6 +145,7 @@ const adminNav: NavItem[] = [
       { to: '/admin/cms/footer', label: 'Footer Management' },
     ],
   },
+  { to: '/admin/admission-sessions', label: 'Admission Sessions', icon: <Calendar className="w-4 h-4" /> },
   { to: '/admin/admissions', label: 'Admissions', icon: <ClipboardList className="w-4 h-4" /> },
   { to: '/admin/students', label: 'Student Management', icon: <Users className="w-4 h-4" /> },
   { to: '/admin/teachers', label: 'Teacher Management', icon: <GraduationCap className="w-4 h-4" /> },
@@ -253,6 +255,7 @@ export default function App() {
 
                   <Route path="teachers" element={<TeachersPage />} />
                   <Route path="students" element={<StudentsPage />} />
+                  <Route path="admission-sessions" element={<AdmissionSessionsPage />} />
                   <Route path="admissions" element={<AdmissionsPage />} />
                   <Route path="admissions/:id" element={<AdmissionsPage />} />
                   <Route path="classes" element={<ClassesSectionsPage />} />

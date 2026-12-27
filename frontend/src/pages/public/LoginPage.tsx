@@ -2,14 +2,16 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth, getRoleHome } from '../../context/AuthContext';
 import { useCms, resolveMediaUrl } from '../../context/CmsContext';
+import { useLanguage } from '../../i18n/LanguageContext';
 import { getApiError } from '../../services/api';
 import { useToast } from '../../components/ui/Toast';
 import { Button, Card, Field, inputCls } from '../../components/ui';
-import { GraduationCap, ShieldCheck, UserPlus, LogIn } from 'lucide-react';
+import { ShieldCheck, UserPlus, LogIn } from 'lucide-react';
 
 export const LoginPage: React.FC = () => {
   const { login, registerParent } = useAuth();
   const { data: cms } = useCms();
+  const { tr, lang } = useLanguage();
   const bannerImg = resolveMediaUrl(cms?.heroBanners?.[0]?.imageUrl);
   const toast = useToast();
   const navigate = useNavigate();
@@ -68,21 +70,21 @@ export const LoginPage: React.FC = () => {
               className="w-12 h-12 rounded-full object-contain bg-white p-0.5 shrink-0 shadow"
             />
             <div>
-              <h1 className="text-2xl font-extrabold text-white leading-tight">{cms?.school?.name?.split(' ').slice(0, 2).join(' ') || 'ShikshaSetu'}</h1>
-              <p className="text-[11px] uppercase tracking-wider text-orange-100 font-bold">Secure Role-Based Portal</p>
+              <h1 className="text-2xl font-extrabold text-white leading-tight">{lang === 'hi' ? tr('brand') : (cms?.school?.name?.split(' ').slice(0, 2).join(' ') || tr('brand'))}</h1>
+              <p className="text-[11px] uppercase tracking-wider text-orange-100 font-bold">{tr('auth.protectedTitle')}</p>
             </div>
           </div>
           <p className="text-sm text-orange-50 leading-relaxed">
-            Sign in to access your role dashboard or Website Management CMS. Parents and guardians may register directly to submit online admissions and monitor their child's academic progress.
+            {tr('auth.heroDesc')}
           </p>
         </div>
 
         <div className="relative mt-8 bg-white/15 backdrop-blur-sm border border-white/25 rounded-2xl p-4 space-y-2 text-xs text-orange-50">
           <div className="flex items-center gap-2 font-bold text-white uppercase tracking-wider">
-            <ShieldCheck className="w-4 h-4" /> Protected School Portal
+            <ShieldCheck className="w-4 h-4" /> {tr('auth.protectedTitle')}
           </div>
           <p className="leading-relaxed">
-            Access is restricted to authorized school staff, registered parents, and enrolled students. Use your issued school credentials to sign in.
+            {tr('auth.protectedDesc')}
           </p>
         </div>
       </div>
@@ -96,7 +98,7 @@ export const LoginPage: React.FC = () => {
               mode === 'login' ? 'border-navy-900 text-navy-900' : 'border-transparent text-slate-500'
             }`}
           >
-            <LogIn className="w-4 h-4" /> Sign In
+            <LogIn className="w-4 h-4" /> {tr('login')}
           </button>
           <button
             type="button"
@@ -105,59 +107,59 @@ export const LoginPage: React.FC = () => {
               mode === 'register' ? 'border-navy-900 text-navy-900' : 'border-transparent text-slate-500'
             }`}
           >
-            <UserPlus className="w-4 h-4" /> Parent Registration
+            <UserPlus className="w-4 h-4" /> {tr('auth.registerParent')}
           </button>
         </div>
 
         {mode === 'login' ? (
           <form onSubmit={handleLogin} className="space-y-4">
-            <Field label="Email Address" htmlFor="l-email" required>
+            <Field label={tr('auth.emailAddress')} htmlFor="l-email" required>
               <input id="l-email" type="email" autoComplete="email" className={inputCls} required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@shikshasetu.edu" />
             </Field>
-            <Field label="Password" htmlFor="l-pass" required>
-              <input id="l-pass" type="password" autoComplete="current-password" className={inputCls} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter password" />
+            <Field label={tr('auth.password')} htmlFor="l-pass" required>
+              <input id="l-pass" type="password" autoComplete="current-password" className={inputCls} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder={lang === 'hi' ? 'पासवर्ड दर्ज करें' : 'Enter password'} />
             </Field>
             <div className="flex justify-end">
               <Link to="/forgot-password" className="text-xs font-bold text-orange-600 hover:underline">
-                Forgot Password?
+                {tr('auth.forgotPassword')}
               </Link>
             </div>
             <Button type="submit" size="lg" className="w-full" disabled={loading}>
-              {loading ? 'Signing in...' : 'Sign In to Portal'}
+              {loading ? tr('loading') : tr('auth.signInBtn')}
             </Button>
           </form>
         ) : (
           <form onSubmit={handleRegister} className="space-y-4">
             <div className="grid sm:grid-cols-2 gap-4">
-              <Field label="Full Name" htmlFor="r-name" required>
+              <Field label={tr('auth.fullName')} htmlFor="r-name" required>
                 <input id="r-name" className={inputCls} required value={reg.name} onChange={(e) => setReg({ ...reg, name: e.target.value })} />
               </Field>
-              <Field label="Relationship" htmlFor="r-rel">
+              <Field label={lang === 'hi' ? 'विद्यार्थी से संबंध' : 'Relationship'} htmlFor="r-rel">
                 <select id="r-rel" className={inputCls} value={reg.relationship} onChange={(e) => setReg({ ...reg, relationship: e.target.value })}>
-                  <option value="Father">Father</option>
-                  <option value="Mother">Mother</option>
-                  <option value="Guardian">Guardian</option>
+                  <option value="Father">{lang === 'hi' ? 'पिता' : 'Father'}</option>
+                  <option value="Mother">{lang === 'hi' ? 'माता' : 'Mother'}</option>
+                  <option value="Guardian">{lang === 'hi' ? 'अभिभावक' : 'Guardian'}</option>
                 </select>
               </Field>
-              <Field label="Email Address" htmlFor="r-email" required>
+              <Field label={tr('auth.emailAddress')} htmlFor="r-email" required>
                 <input id="r-email" type="email" autoComplete="email" className={inputCls} required value={reg.email} onChange={(e) => setReg({ ...reg, email: e.target.value })} />
               </Field>
-              <Field label="Mobile Number" htmlFor="r-phone" required>
+              <Field label={tr('auth.mobileNumber')} htmlFor="r-phone" required>
                 <input id="r-phone" type="tel" autoComplete="tel" className={inputCls} required value={reg.phone} onChange={(e) => setReg({ ...reg, phone: e.target.value })} />
               </Field>
             </div>
-            <Field label="Password (min 8 characters)" htmlFor="r-pass" required>
+            <Field label={tr('auth.newPassword')} htmlFor="r-pass" required>
               <input id="r-pass" type="password" autoComplete="new-password" minLength={8} className={inputCls} required value={reg.password} onChange={(e) => setReg({ ...reg, password: e.target.value })} />
             </Field>
-            <Field label="Residential Address" htmlFor="r-addr">
+            <Field label={tr('address')} htmlFor="r-addr">
               <input id="r-addr" className={inputCls} value={reg.address} onChange={(e) => setReg({ ...reg, address: e.target.value })} />
             </Field>
             <label className="flex items-start gap-2 text-xs text-slate-700 cursor-pointer">
               <input type="checkbox" checked={reg.consentAccepted} onChange={(e) => setReg({ ...reg, consentAccepted: e.target.checked })} className="mt-0.5" required />
-              <span>I consent to parental data processing and privacy policies for online admission and student progress tracking.</span>
+              <span>{lang === 'hi' ? 'मैं ऑनलाइन प्रवेश एवं विद्यार्थी प्रगति ट्रैकिंग हेतु जानकारी के सुरक्षित उपयोग की सहमति देता/देती हूँ।' : 'I consent to parental data processing and privacy policies for online admission and student progress tracking.'}</span>
             </label>
             <Button type="submit" size="lg" className="w-full" disabled={loading}>
-              {loading ? 'Creating Account...' : 'Create Parent Account'}
+              {loading ? tr('loading') : tr('auth.createAccount')}
             </Button>
           </form>
         )}

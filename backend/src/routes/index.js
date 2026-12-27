@@ -34,6 +34,7 @@ import * as reportCtrl from '../controllers/reportController.js';
 import * as auditCtrl from '../controllers/auditController.js';
 import * as dashCtrl from '../controllers/dashboardController.js';
 import * as cmsCtrl from '../controllers/cmsController.js';
+import * as admSessionCtrl from '../controllers/admissionSessionController.js';
 import * as popupCtrl from '../controllers/popupController.js';
 import * as onlineTestCtrl from '../controllers/onlineTestController.js';
 import { uploadCmsMedia } from '../config/cmsStorage.js';
@@ -51,6 +52,8 @@ router.get('/public/faculty', pubCtrl.getPublicFaculty);
 router.get('/public/notices', pubCtrl.getPublicNotices);
 router.get('/public/events', pubCtrl.getPublicEvents);
 router.get('/public/admissions/track', admissionPublicLimiter, pubCtrl.trackPublicApplication);
+router.get('/public/admission-window', admSessionCtrl.getPublicAdmissionWindow);
+router.post('/public/admission-alerts', admissionPublicLimiter, admSessionCtrl.subscribeAdmissionAlert);
 router.post('/public/contact', admissionPublicLimiter, pubCtrl.submitContactInquiry);
 
 // Auth Routes
@@ -115,6 +118,14 @@ router.get('/admissions/:id', authenticate, authorize('super_admin', 'teacher', 
 router.put('/admissions/:id', authenticate, authorize('parent', 'super_admin'), admCtrl.updateAdmissionByParent);
 router.patch('/admissions/:id/status', authenticate, authorize('super_admin'), validate(admissionStatusSchema), admCtrl.updateAdmissionStatus);
 router.post('/admissions/:id/enroll', authenticate, authorize('super_admin'), admCtrl.enrollAdmission);
+
+// Seasonal Admission Session Management (Headmaster)
+router.get('/admission-sessions', authenticate, authorize('super_admin'), admSessionCtrl.listAdmissionSessions);
+router.post('/admission-sessions', authenticate, authorize('super_admin'), admSessionCtrl.createAdmissionSession);
+router.put('/admission-sessions/:id', authenticate, authorize('super_admin'), admSessionCtrl.updateAdmissionSession);
+router.patch('/admission-sessions/:id/override', authenticate, authorize('super_admin'), admSessionCtrl.overrideAdmissionSession);
+router.patch('/admission-sessions/:id/extend', authenticate, authorize('super_admin'), admSessionCtrl.extendAdmissionSession);
+router.delete('/admission-sessions/:id', authenticate, authorize('super_admin'), admSessionCtrl.deleteAdmissionSession);
 
 // Documents (Secure private storage — never exposed publicly)
 router.post('/documents/upload', optionalAuth, uploadSingle, docCtrl.uploadDocument);

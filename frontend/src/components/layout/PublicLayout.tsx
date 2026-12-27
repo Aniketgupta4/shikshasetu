@@ -23,6 +23,7 @@ import { useLanguage } from '../../i18n/LanguageContext';
 import { useAuth, getRoleHome } from '../../context/AuthContext';
 import { useCms, resolveMediaUrl } from '../../context/CmsContext';
 import { FloatingSocialDock } from '../ui/FloatingSocialDock';
+import { pickLang } from '../../utils/i18nHelpers';
 import { PublicNotificationProvider, usePublicNotifications } from '../ui/PublicNotificationCenter';
 
 const AboveFoldAnnouncementStrip: React.FC = () => {
@@ -103,27 +104,28 @@ export const PublicLayout: React.FC = () => {
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 min-w-0">
             <span className="font-bold text-white inline-flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-orange-500" />
-              {homepage?.topBarTagline || 'Senior Secondary Education • Classes IX – XII'}
+              {pickLang(homepage?.topBarTagline, homepage?.topBarTaglineHi, lang) || tr('classesRange')}
             </span>
             <span className="hidden md:inline text-slate-400">|</span>
             <span className="hidden md:inline text-slate-300">
-              {homepage?.topBarSubTagline || 'Digital School Governance Portal'}
+              {pickLang(homepage?.topBarSubTagline, homepage?.topBarSubTaglineHi, lang) || tr('brandSub')}
             </span>
           </div>
 
           <div className="flex items-center gap-3 ml-auto">
             {contact?.phone && (
               <a href={`tel:${contact.phone}`} className="hidden sm:inline-flex items-center gap-1 text-amber-300 hover:text-white font-semibold transition">
-                <Phone className="w-3 h-3" /> {contact.helplineText || contact.phone}
+                <Phone className="w-3 h-3" /> {pickLang(contact.helplineText, contact.helplineTextHi, lang) || contact.phone}
               </a>
             )}
             <button
               type="button"
               onClick={toggleLang}
-              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-white font-semibold transition cursor-pointer"
+              aria-label="Switch language"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500/20 hover:bg-orange-500/35 border border-orange-400/50 text-white font-bold text-xs transition cursor-pointer"
             >
-              <Globe className="w-3 h-3 text-orange-400" />
-              {lang === 'en' ? 'हिंदी' : 'English'}
+              <Globe className="w-3.5 h-3.5 text-orange-300" />
+              {lang === 'en' ? 'हिन्दी' : 'English'}
             </button>
             <div className="hidden lg:flex items-center gap-2 pl-2 border-l border-white/15">
               {social.instagram && <a href={social.instagram} target="_blank" rel="noreferrer" aria-label="Instagram" className="hover:text-orange-400"><Instagram className="w-3.5 h-3.5" /></a>}
@@ -131,12 +133,14 @@ export const PublicLayout: React.FC = () => {
               {social.youtube && <a href={social.youtube} target="_blank" rel="noreferrer" aria-label="YouTube" className="hover:text-orange-400"><Youtube className="w-3.5 h-3.5" /></a>}
               {social.linkedin && <a href={social.linkedin} target="_blank" rel="noreferrer" aria-label="LinkedIn" className="hover:text-orange-400"><Linkedin className="w-3.5 h-3.5" /></a>}
             </div>
-            <Link
-              to="/online-admission"
-              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-orange-600 hover:bg-orange-500 text-white font-bold text-[11px] tracking-wide transition"
-            >
-              APPLY NOW <ArrowRight className="w-3 h-3" />
-            </Link>
+            {data?.admissionWindow?.canSubmitNew !== false && (
+              <Link
+                to="/online-admission"
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-orange-600 hover:bg-orange-500 text-white font-bold text-[11px] tracking-wide transition"
+              >
+                {tr('applyNow')} <ArrowRight className="w-3 h-3" />
+              </Link>
+            )}
           </div>
         </div>
       </div>
@@ -153,10 +157,18 @@ export const PublicLayout: React.FC = () => {
             />
             <div className="min-w-0 leading-tight">
               <p className="font-extrabold text-sm sm:text-base tracking-tight text-navy-900 uppercase truncate max-w-[180px] sm:max-w-[230px]">
-                {school?.name ? school.name.split(' ').slice(0, 2).join(' ') : 'ShikshaSetu'}
+                {lang === 'hi' && school?.nameHi
+                  ? school.nameHi.split(' ').slice(0, 2).join(' ')
+                  : school?.name
+                  ? school.name.split(' ').slice(0, 2).join(' ')
+                  : tr('brand')}
               </p>
               <p className="text-[10px] font-bold tracking-wider text-orange-600 uppercase truncate">
-                {school?.name ? school.name.split(' ').slice(2).join(' ') || 'School Portal' : 'Model Sr. Sec. School'}
+                {lang === 'hi' && school?.nameHi
+                  ? school.nameHi.split(' ').slice(2).join(' ') || tr('brandSub')
+                  : school?.name
+                  ? school.name.split(' ').slice(2).join(' ') || tr('brandSub')
+                  : tr('brandSub')}
               </p>
             </div>
           </Link>
@@ -177,7 +189,7 @@ export const PublicLayout: React.FC = () => {
                   }`
                 }
               >
-                {tr(`nav.${item.label}`, item.label)}
+                {tr(`nav.${item.label}`, pickLang(item.label, item.labelHi, lang))}
               </NavLink>
             ))}
           </nav>
@@ -189,7 +201,7 @@ export const PublicLayout: React.FC = () => {
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-orange-600 hover:bg-orange-700 text-white font-semibold text-xs sm:text-[13px] transition shadow-[0_2px_10px_rgba(234,88,12,0.25)]"
             >
               {user ? <LayoutDashboard className="w-4 h-4" /> : <LogIn className="w-4 h-4" />}
-              {user ? 'Dashboard' : 'Portal Login'}
+              {user ? tr('dashboard') : tr('portalLogin')}
             </Link>
           </div>
 
@@ -220,15 +232,15 @@ export const PublicLayout: React.FC = () => {
                   }`
                 }
               >
-                {item.label}
+                {tr(`nav.${item.label}`, pickLang(item.label, item.labelHi, lang))}
               </NavLink>
             ))}
             <div className="pt-3 mt-2 border-t border-slate-100 grid grid-cols-2 gap-2">
               <Link to="/track-application" onClick={() => setMenuOpen(false)} className="text-center px-3 py-2.5 rounded-full text-xs font-bold border border-orange-300 text-orange-700">
-                Track Status
+                {tr('admission.trackBtn')}
               </Link>
               <Link to={user ? getRoleHome(user.role) : '/login'} onClick={() => setMenuOpen(false)} className="text-center px-3 py-2.5 rounded-full text-xs font-bold bg-orange-600 text-white">
-                {user ? 'Dashboard' : 'Portal Login'}
+                {user ? tr('dashboard') : tr('portalLogin')}
               </Link>
             </div>
           </div>
@@ -253,15 +265,15 @@ export const PublicLayout: React.FC = () => {
                 className="w-11 h-11 rounded-full object-contain bg-white shrink-0 shadow-xs"
               />
               <div className="leading-tight">
-                <p className="font-extrabold text-white text-sm uppercase tracking-wide">{school?.name || 'ShikshaSetu School'}</p>
-                <p className="text-[11px] font-bold text-orange-400 uppercase tracking-wider">Classes IX – XII</p>
+                <p className="font-extrabold text-white text-sm uppercase tracking-wide">{pickLang(school?.name, school?.nameHi, lang) || tr('brand')}</p>
+                <p className="text-[11px] font-bold text-orange-400 uppercase tracking-wider">{tr('classesRange')}</p>
               </div>
             </div>
             <p className="text-xs text-slate-300 leading-relaxed">
-              {footer?.description || 'Dedicated to accessible secondary education and transparent digital school governance.'}
+              {pickLang(footer?.description, footer?.descriptionHi, lang) || (lang === 'hi' ? 'सुलभ माध्यमिक शिक्षा और पारदर्शी डिजिटल विद्यालय प्रशासन के लिए समर्पित।' : 'Dedicated to accessible secondary education and transparent digital school governance.')}
             </p>
             <div className="rounded-xl border border-white/15 bg-white/5 p-4 space-y-2.5 text-xs text-slate-300">
-              <p className="flex items-start gap-2.5"><MapPin className="w-4 h-4 text-orange-400 shrink-0 mt-0.5" /><span>{contact?.address || school?.address}</span></p>
+              <p className="flex items-start gap-2.5"><MapPin className="w-4 h-4 text-orange-400 shrink-0 mt-0.5" /><span>{pickLang(contact?.address, contact?.addressHi, lang) || school?.address}</span></p>
               <p className="flex items-center gap-2.5"><Phone className="w-4 h-4 text-orange-400 shrink-0" /><span>{contact?.phone || school?.phone}</span></p>
               {contact?.whatsapp && <p className="flex items-center gap-2.5"><MessageCircle className="w-4 h-4 text-emerald-400 shrink-0" /><span>WhatsApp: {contact.whatsapp}</span></p>}
               <p className="flex items-center gap-2.5"><Mail className="w-4 h-4 text-orange-400 shrink-0" /><span>{contact?.email || school?.email}</span></p>
@@ -277,11 +289,11 @@ export const PublicLayout: React.FC = () => {
           {/* Dynamic Footer Columns */}
           {(footer?.columns || []).slice(0, 2).map((col: any, idx: number) => (
             <div key={idx} className="lg:col-span-3">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-white mb-4">{col.heading}</p>
+              <p className="text-xs font-extrabold uppercase tracking-wider text-white mb-4">{pickLang(col.heading, col.headingHi, lang)}</p>
               <ul className="space-y-2.5 text-xs text-slate-300">
                 {(col.links || []).map((lnk: any, i: number) => (
                   <li key={i}>
-                    <Link to={lnk.path} className="hover:text-orange-400 transition font-medium">{lnk.label}</Link>
+                    <Link to={lnk.path} className="hover:text-orange-400 transition font-medium">{tr(`nav.${lnk.label}`, pickLang(lnk.label, lnk.labelHi, lang))}</Link>
                   </li>
                 ))}
               </ul>
@@ -290,23 +302,29 @@ export const PublicLayout: React.FC = () => {
 
           {/* Stay Connected */}
           <div className="lg:col-span-2 space-y-3">
-            <p className="text-xs font-extrabold uppercase tracking-wider text-white">Quick Portal</p>
+            <p className="text-xs font-extrabold uppercase tracking-wider text-white">{tr('importantLinks')}</p>
             <p className="text-xs text-slate-300 leading-relaxed">
-              Check real-time admission status, notices, attendance &amp; results.
+              {lang === 'hi' ? 'प्रवेश स्थिति, सूचनाएँ, उपस्थिति और परीक्षा परिणाम देखें।' : 'Check real-time admission status, notices, attendance & results.'}
             </p>
-            <Link to="/online-admission" className="inline-flex items-center justify-center w-full px-4 py-2.5 rounded-full bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold transition">
-              Apply Online →
-            </Link>
+            {data?.admissionWindow?.canSubmitNew !== false ? (
+              <Link to="/online-admission" className="inline-flex items-center justify-center w-full px-4 py-2.5 rounded-full bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold transition">
+                {tr('admission.applyBtn')} →
+              </Link>
+            ) : (
+              <Link to="/admission-guidelines" className="inline-flex items-center justify-center w-full px-4 py-2.5 rounded-full bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold transition">
+                {tr('admission.guidelinesBtn')}
+              </Link>
+            )}
             <Link to="/login" className="inline-flex items-center justify-center w-full px-4 py-2.5 rounded-full border border-white/25 hover:bg-white/10 text-white text-xs font-semibold transition">
-              Staff / Parent Login
+              {tr('portalLogin')}
             </Link>
           </div>
         </div>
 
         <div className="border-t border-white/10 py-4 px-4">
           <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-400 dock-safe">
-            <span>{footer?.copyrightText || `© ${new Date().getFullYear()} ShikshaSetu. All rights reserved.`}</span>
-            <span>{school?.name || 'ShikshaSetu Model Senior Secondary School'}</span>
+            <span>{pickLang(footer?.copyrightText, footer?.copyrightTextHi, lang) || `© ${new Date().getFullYear()} ShikshaSetu.`}</span>
+            <span>{pickLang(school?.name, school?.nameHi, lang) || tr('brand')}</span>
           </div>
         </div>
       </footer>

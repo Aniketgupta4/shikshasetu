@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, getApiError } from '../../services/api';
 import { useCms, resolveMediaUrl } from '../../context/CmsContext';
+import { useLanguage } from '../../i18n/LanguageContext';
 import { useToast } from '../../components/ui/Toast';
 import { Button, Card, Field, inputCls, StatusBadge } from '../../components/ui';
 import { formatDate } from '../../utils/format';
@@ -258,21 +259,55 @@ export const GalleryPage: React.FC = () => {
 
 export const AdmissionGuidelinesPage: React.FC = () => {
   const { data } = useCms();
-  const reqDocs = data?.school?.settings?.requiredDocuments || [];
-  const steps = [
-    'Select the current academic session and desired class (9, 10, 11, or 12). Choose Science, Commerce, or Arts stream for Classes 11 & 12.',
-    'Complete student, parent/guardian, and previous school academic details accurately.',
-    'Upload scanned copies of required documents in PDF, JPG, or PNG format (max 5MB per file).',
-    'Review details and submit to receive your unique Application ID (e.g., SS-ADM-2026-0001).',
-    'Track document verification and approval status online using your Application ID and mobile number.',
-    'Once approved, the school administration completes formal enrollment and generates a Student ID.',
-  ];
+  const { tr, lang } = useLanguage();
+  const win = data?.admissionWindow;
+  const reqDocs = win?.requiredDocuments?.length
+    ? win.requiredDocuments
+    : data?.school?.settings?.requiredDocuments || [];
+  const canApply = win?.canSubmitNew !== false;
+  const steps = lang === 'hi'
+    ? [
+        'वर्तमान शैक्षणिक सत्र और इच्छित कक्षा (9, 10, 11 या 12) चुनें। कक्षा 11 व 12 के लिए संकाय (विज्ञान, वाणिज्य या कला) चुनें।',
+        'विद्यार्थी, अभिभावक और पिछले विद्यालय की जानकारी सही-सही भरें।',
+        'आवश्यक दस्तावेज़ों की साफ़ फ़ोटो या PDF (अधिकतम 5 MB) अपलोड करें।',
+        'जानकारी जाँचकर फ़ॉर्म जमा करें और अपनी यूनिक आवेदन संख्या (Application ID) संभालकर रखें।',
+        'आवेदन संख्या और मोबाइल नंबर से दस्तावेज़ सत्यापन व स्थिति की ऑनलाइन जाँच करें।',
+        'स्वीकृति के बाद विद्यालय प्रशासन प्रवेश पूरा करके विद्यार्थी आईडी जारी करेगा।',
+      ]
+    : [
+        'Select the current academic session and desired class (9, 10, 11, or 12). Choose Science, Commerce, or Arts stream for Classes 11 & 12.',
+        'Complete student, parent/guardian, and previous school academic details accurately.',
+        'Upload clear scanned copies or photos of required documents in PDF, JPG, PNG, or WebP format (max 5MB per file).',
+        'Review details and submit to receive your unique Application ID.',
+        'Track document verification and approval status online using your Application ID and mobile number.',
+        'Once approved, the school administration completes formal enrollment and generates a Student ID.',
+      ];
   return (
     <div>
-      <PageBanner eyebrow="Admissions 2026–27" title="Admission Guidelines" subtitle="Simple, transparent, and paperless online admission workflow." />
+      <PageBanner
+        eyebrow={win?.sessionName ? `${tr('sessionLabel')} ${win.sessionName}` : tr('admission.sectionBadge')}
+        title={tr('admission.guidelinesBtn')}
+        subtitle={lang === 'hi' ? 'सरल, पारदर्शी और मोबाइल-फ्रेंडली ऑनलाइन प्रवेश प्रक्रिया।' : 'Simple, transparent, and paperless online admission workflow.'}
+      />
       <div className="max-w-5xl mx-auto px-4 py-12 space-y-6 dock-safe">
+        {win && (
+          <Card className="p-6 border-orange-200 bg-orange-50/40 space-y-2">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-orange-700">
+              {tr(`admission.statusLabels.${win.status}`, win.status)}
+            </p>
+            {(lang === 'hi' ? win.guidelinesHi || win.guidelines : win.guidelines) && (
+              <p className="text-sm text-slate-700">{lang === 'hi' ? win.guidelinesHi || win.guidelines : win.guidelines}</p>
+            )}
+            {(lang === 'hi' ? win.eligibilityCriteriaHi || win.eligibilityCriteria : win.eligibilityCriteria) && (
+              <p className="text-xs text-slate-600">
+                <strong>{lang === 'hi' ? 'पात्रता:' : 'Eligibility:'}</strong>{' '}
+                {lang === 'hi' ? win.eligibilityCriteriaHi || win.eligibilityCriteria : win.eligibilityCriteria}
+              </p>
+            )}
+          </Card>
+        )}
         <Card className="p-7">
-          <h2 className="text-lg font-extrabold text-navy-900 mb-4">Step-by-Step Process</h2>
+          <h2 className="text-lg font-extrabold text-navy-900 mb-4">{lang === 'hi' ? 'आवेदन करने के आसान चरण' : 'Step-by-Step Process'}</h2>
           <ol className="space-y-3">
             {steps.map((st, idx) => (
               <li key={idx} className="flex items-start gap-3 text-sm text-slate-700">
@@ -283,18 +318,25 @@ export const AdmissionGuidelinesPage: React.FC = () => {
           </ol>
         </Card>
         <Card className="p-7">
-          <h2 className="text-lg font-extrabold text-navy-900 mb-4">Required Documents</h2>
+          <h2 className="text-lg font-extrabold text-navy-900 mb-4">{tr('admission.requiredDocs')}</h2>
           <ul className="grid sm:grid-cols-2 gap-3">
-            {reqDocs.map((d: any) => (
-              <li key={d.key} className="flex items-center gap-2.5 text-sm text-slate-700 p-3.5 rounded-xl bg-orange-50/60 border border-orange-100">
+            {reqDocs.map((d: any, idx: number) => (
+              <li key={d.key || idx} className="flex items-center gap-2.5 text-sm text-slate-700 p-3.5 rounded-xl bg-orange-50/60 border border-orange-100">
                 <CheckCircle2 className={`w-4 h-4 shrink-0 ${d.required ? 'text-orange-600' : 'text-slate-400'}`} />
-                <span>{d.label} <span className="text-xs text-slate-500">({d.required ? 'Required' : 'Optional'})</span></span>
+                <span>
+                  {lang === 'hi' ? d.labelHi || d.label : d.label}{' '}
+                  <span className="text-xs text-slate-500">
+                    ({d.required ? (lang === 'hi' ? 'अनिवार्य' : 'Required') : (lang === 'hi' ? 'वैकल्पिक' : 'Optional')})
+                  </span>
+                </span>
               </li>
             ))}
           </ul>
           <div className="mt-6 flex flex-wrap gap-3">
-            <Link to="/online-admission"><Button size="lg">Proceed to Online Admission →</Button></Link>
-            <Link to="/track-application"><Button size="lg" variant="outline">Track Application</Button></Link>
+            {canApply && (
+              <Link to="/online-admission"><Button size="lg">{tr('admission.applyBtn')} →</Button></Link>
+            )}
+            <Link to="/track-application"><Button size="lg" variant="outline">{tr('admission.trackBtn')}</Button></Link>
           </div>
         </Card>
       </div>

@@ -20,6 +20,8 @@ import {
 import { useCms, resolveMediaUrl } from '../../context/CmsContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { formatDate, formatDateTime } from '../../utils/format';
+import { pickLang } from '../../utils/i18nHelpers';
+import { SeasonalAdmissionSection } from '../../components/ui/SeasonalAdmissionSection';
 
 const ICON_MAP: Record<string, React.ReactNode> = {
   FlaskConical: <FlaskConical className="w-5 h-5" />,
@@ -50,6 +52,7 @@ export const HomePage: React.FC = () => {
   const liveStats = data?.liveStats || {};
   const upcomingExams = data?.upcomingExams || [];
   const declaredResults = data?.declaredResults || [];
+  const admissionWindow = data?.admissionWindow || null;
 
   useEffect(() => {
     if (banners.length <= 1) return;
@@ -95,19 +98,19 @@ export const HomePage: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 py-12 lg:py-16 relative w-full grid grid-cols-1 lg:grid-cols-12 gap-8 items-center dock-safe">
           <div className="lg:col-span-7 space-y-5">
             <p className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.14em] text-slate-600">
-              {activeSlide?.eyebrow || 'EDUCATION • DISCIPLINE • EXCELLENCE • VALUES'}
+              {pickLang(activeSlide?.eyebrow, activeSlide?.eyebrowHi, lang) || 'EDUCATION • DISCIPLINE • EXCELLENCE • VALUES'}
             </p>
 
             <h1 className="text-4xl sm:text-5xl lg:text-[56px] font-extrabold leading-[1.08] tracking-tight text-navy-900">
-              {activeSlide?.titleLine1 || 'Building a Brighter,'}{' '}
-              <span className="text-orange-600 block">{activeSlide?.titleHighlight || 'Stronger and'}</span>
-              <span className="block">{activeSlide?.titleLine2 || 'Educated India'}</span>
+              {pickLang(activeSlide?.titleLine1, activeSlide?.titleLine1Hi, lang) || (lang === 'hi' ? 'उज्ज्वल,' : 'Building a Brighter,')}{' '}
+              <span className="text-orange-600 block">{pickLang(activeSlide?.titleHighlight, activeSlide?.titleHighlightHi, lang) || (lang === 'hi' ? 'सशक्त और' : 'Stronger and')}</span>
+              <span className="block">{pickLang(activeSlide?.titleLine2, activeSlide?.titleLine2Hi, lang) || (lang === 'hi' ? 'शिक्षित भारत' : 'Educated India')}</span>
             </h1>
 
             <div className="w-40 h-2 rounded-full bg-gradient-to-r from-orange-500 via-orange-400 to-amber-200" />
 
             <p className="text-sm sm:text-base text-slate-700 max-w-xl leading-relaxed font-medium">
-              {activeSlide?.subtitle}
+              {pickLang(activeSlide?.subtitle, activeSlide?.subtitleHi, lang)}
             </p>
 
             {/* Floating Principal Spotlight Card (mirrors screenshot 1) */}
@@ -117,7 +120,7 @@ export const HomePage: React.FC = () => {
                   {principal.photoUrl ? (
                     <img
                       src={resolveMediaUrl(principal.photoUrl)}
-                      alt={principal.fullName}
+                      alt={pickLang(principal.fullName, principal.fullNameHi, lang)}
                       className="w-full h-full rounded-full object-cover object-top bg-white"
                     />
                   ) : (
@@ -128,34 +131,43 @@ export const HomePage: React.FC = () => {
                 </div>
                 <div className="min-w-0 space-y-1">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-orange-600">
-                    {principal.eyebrow || 'SCHOOL LEADERSHIP'}
+                    {pickLang(principal.eyebrow, principal.eyebrowHi, lang) || tr('schoolLeadership')}
                   </p>
-                  <p className="text-sm sm:text-base font-extrabold text-navy-900 truncate">{principal.fullName}</p>
-                  <p className="text-xs font-semibold text-slate-600 truncate">{principal.designation}</p>
+                  <p className="text-sm sm:text-base font-extrabold text-navy-900 truncate">{pickLang(principal.fullName, principal.fullNameHi, lang)}</p>
+                  <p className="text-xs font-semibold text-slate-600 truncate">{pickLang(principal.designation, principal.designationHi, lang)}</p>
                   <p className="text-[11px] text-slate-500 line-clamp-1">{principal.qualification}</p>
                   <Link
                     to="/headmaster-message"
                     className="inline-flex items-center gap-1 mt-1 px-3 py-1 rounded-full border border-slate-200 hover:border-orange-400 hover:text-orange-600 text-[11px] font-semibold text-navy-900 transition"
                   >
-                    View Principal Profile <ArrowRight className="w-3 h-3" />
+                    {tr('viewPrincipalProfile')} <ArrowRight className="w-3 h-3" />
                   </Link>
                 </div>
               </div>
             )}
 
-            {/* Pill CTAs */}
+            {/* Pill CTAs — Respects Seasonal Admission Window */}
             <div className="flex flex-wrap items-center gap-3 pt-2">
-              <Link
-                to={activeSlide?.primaryCtaLink || '/online-admission'}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-orange-600 hover:bg-orange-700 text-white text-sm font-bold shadow-[0_6px_18px_rgba(234,88,12,0.3)] transition"
-              >
-                {activeSlide?.primaryCtaText || 'Apply for Admission'} <ArrowRight className="w-4 h-4" />
-              </Link>
+              {admissionWindow?.canSubmitNew !== false ? (
+                <Link
+                  to={activeSlide?.primaryCtaLink || '/online-admission'}
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-orange-600 hover:bg-orange-700 text-white text-sm font-bold shadow-[0_6px_18px_rgba(234,88,12,0.3)] transition"
+                >
+                  {lang === 'hi' ? tr('admission.applyBtn') : (activeSlide?.primaryCtaText || tr('admission.applyBtn'))} <ArrowRight className="w-4 h-4" />
+                </Link>
+              ) : (
+                <Link
+                  to="/admission-guidelines"
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-orange-600 hover:bg-orange-700 text-white text-sm font-bold shadow-[0_6px_18px_rgba(234,88,12,0.3)] transition"
+                >
+                  {tr('admission.guidelinesBtn')} <ArrowRight className="w-4 h-4" />
+                </Link>
+              )}
               <Link
                 to={activeSlide?.secondaryCtaLink || '/about'}
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-white hover:bg-orange-50 text-navy-900 border border-slate-300 text-sm font-bold transition shadow-xs"
               >
-                {activeSlide?.secondaryCtaText || 'Explore School'}
+                {lang === 'hi' ? tr('nav.About School') : (activeSlide?.secondaryCtaText || tr('nav.About School'))}
               </Link>
             </div>
           </div>
@@ -185,69 +197,73 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* ===================================================
-          2. HIGHLIGHTED ADMISSIONS & NOTICES CARD (mirrors Screenshot 2!)
+          2. SEASONAL ADMISSIONS WINDOW & LIVE NOTICES
           =================================================== */}
-      <section className="max-w-7xl mx-auto px-4 -mt-4 sm:-mt-8 relative z-20 pb-14 dock-safe">
-        <div className="ref-highlight-frame rounded-3xl p-5 sm:p-7 grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Card 1: Secondary Admissions */}
-          <div className="lg:col-span-4 bg-white rounded-2xl p-5 border border-orange-100 flex flex-col justify-between gap-4">
-            <div className="space-y-3">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-orange-50 text-orange-700 text-[10px] font-bold uppercase tracking-wider">
-                <span className="w-1.5 h-1.5 rounded-full bg-orange-500" /> Secondary Wing
-              </span>
-              <h2 className="text-lg font-extrabold text-navy-900 leading-snug">
-                Class 9 &amp; 10 Online Admissions 2026–27
-              </h2>
-              <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold text-slate-600">
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200"><Calendar className="w-3 h-3 text-orange-500" /> Session 2026-27</span>
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200"><Users className="w-3 h-3 text-orange-500" /> General Stream</span>
-              </div>
-              <div className="grid grid-cols-4 gap-1.5 text-center pt-1">
-                {[['OPEN', 'STATUS', 'bg-orange-50 text-orange-700'], ['IX–X', 'CLASSES', 'bg-slate-50 text-navy-900'], ['2026', 'SESSION', 'bg-amber-50 text-amber-800'], ['LIVE', 'PORTAL', 'bg-emerald-50 text-emerald-700']].map(([v, l, c]) => (
-                  <div key={l} className={`rounded-xl py-2 px-1 border border-slate-100 ${c}`}>
-                    <p className="text-xs font-extrabold leading-none">{v}</p>
-                    <p className="text-[9px] font-bold opacity-75 mt-1">{l}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <Link to="/online-admission" className="text-center py-2.5 rounded-full bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold transition">
-                Apply Now →
-              </Link>
-              <Link to="/admission-guidelines" className="text-center py-2.5 rounded-full bg-white border border-slate-200 hover:border-orange-300 text-navy-900 text-xs font-bold transition">
-                Guidelines
-              </Link>
-            </div>
-          </div>
+      <section className="max-w-7xl mx-auto px-4 -mt-4 sm:-mt-8 relative z-20 pb-14 dock-safe space-y-6">
+        <SeasonalAdmissionSection admissionWindow={admissionWindow} />
 
-          {/* Card 2: Senior Secondary Admissions */}
+        <div className="ref-highlight-frame rounded-3xl p-5 sm:p-7 grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* Card 1: School Live Summary (Zero fake fallback numbers!) */}
           <div className="lg:col-span-4 bg-white rounded-2xl p-5 border border-orange-100 flex flex-col justify-between gap-4">
             <div className="space-y-3">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-orange-50 text-orange-700 text-[10px] font-bold uppercase tracking-wider">
-                <span className="w-1.5 h-1.5 rounded-full bg-orange-500" /> Senior Secondary
+                <span className="w-1.5 h-1.5 rounded-full bg-orange-500" /> {tr('classesRange')}
               </span>
               <h2 className="text-lg font-extrabold text-navy-900 leading-snug">
-                Class 11 &amp; 12 Stream Admissions
+                {lang === 'hi' ? 'माध्यमिक एवं वरिष्ठ माध्यमिक शिक्षा' : 'Secondary & Senior Secondary Wing'}
               </h2>
               <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold text-slate-600">
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200"><MapPin className="w-3 h-3 text-orange-500" /> Science • Commerce • Arts</span>
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200"><MapPin className="w-3 h-3 text-orange-500" /> {lang === 'hi' ? 'विज्ञान • वाणिज्य • कला' : 'Science • Commerce • Arts'}</span>
               </div>
-              <div className="grid grid-cols-4 gap-1.5 text-center pt-1">
-                {[[String(liveStats.totalStudents || 36), 'STUDENTS', 'bg-orange-50 text-orange-700'], [String(liveStats.totalTeachers || 8), 'FACULTY', 'bg-slate-50 text-navy-900'], [String(classes.length || 4), 'CLASSES', 'bg-amber-50 text-amber-800'], ['FAST', 'TRACKING', 'bg-emerald-50 text-emerald-700']].map(([v, l, c]) => (
-                  <div key={l} className={`rounded-xl py-2 px-1 border border-slate-100 ${c}`}>
-                    <p className="text-xs font-extrabold leading-none">{v}</p>
-                    <p className="text-[9px] font-bold opacity-75 mt-1">{l}</p>
+              <div className="grid grid-cols-3 gap-2 text-center pt-1">
+                {[[String(liveStats.totalStudents ?? 0), tr('dashboardLabels.totalStudents'), 'bg-orange-50 text-orange-700'], [String(liveStats.totalTeachers ?? 0), tr('dashboardLabels.totalTeachers'), 'bg-slate-50 text-navy-900'], [String(classes.length ?? 0), tr('dashboardLabels.totalClasses'), 'bg-amber-50 text-amber-800']].map(([v, l, c]) => (
+                  <div key={l} className={`rounded-xl py-2.5 px-1 border border-slate-100 ${c}`}>
+                    <p className="text-sm font-extrabold leading-none">{v}</p>
+                    <p className="text-[9px] font-bold opacity-80 mt-1 line-clamp-1">{l}</p>
                   </div>
                 ))}
               </div>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <Link to="/track-application" className="text-center py-2.5 rounded-full bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold transition">
-                Track Status →
+                {tr('admission.trackBtn')}
               </Link>
               <Link to="/login" className="text-center py-2.5 rounded-full bg-white border border-slate-200 hover:border-orange-300 text-navy-900 text-xs font-bold transition">
-                Parent Login
+                {tr('portalLogin')}
+              </Link>
+            </div>
+          </div>
+
+          {/* Card 2: Quick School Access */}
+          <div className="lg:col-span-4 bg-white rounded-2xl p-5 border border-orange-100 flex flex-col justify-between gap-4">
+            <div className="space-y-3">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-orange-50 text-orange-700 text-[10px] font-bold uppercase tracking-wider">
+                <span className="w-1.5 h-1.5 rounded-full bg-orange-500" /> {tr('dashboardLabels.quickActions')}
+              </span>
+              <h2 className="text-lg font-extrabold text-navy-900 leading-snug">
+                {lang === 'hi' ? 'अभिभावक एवं विद्यार्थी सेवाएँ' : 'Parent & Student Services'}
+              </h2>
+              <div className="grid grid-cols-2 gap-2 text-xs font-bold">
+                <Link to="/notices" className="p-3 rounded-xl bg-slate-50 hover:bg-orange-50 border border-slate-200 text-navy-900 flex items-center gap-2 transition">
+                  <Calendar className="w-4 h-4 text-orange-600 shrink-0" /> {tr('nav.Notice Board')}
+                </Link>
+                <Link to="/calendar" className="p-3 rounded-xl bg-slate-50 hover:bg-orange-50 border border-slate-200 text-navy-900 flex items-center gap-2 transition">
+                  <Clock className="w-4 h-4 text-orange-600 shrink-0" /> {tr('nav.Calendar')}
+                </Link>
+                <Link to="/classes-facilities" className="p-3 rounded-xl bg-slate-50 hover:bg-orange-50 border border-slate-200 text-navy-900 flex items-center gap-2 transition">
+                  <Building2 className="w-4 h-4 text-orange-600 shrink-0" /> {tr('nav.Facilities')}
+                </Link>
+                <Link to="/contact" className="p-3 rounded-xl bg-slate-50 hover:bg-orange-50 border border-slate-200 text-navy-900 flex items-center gap-2 transition">
+                  <Users className="w-4 h-4 text-orange-600 shrink-0" /> {tr('contactUs')}
+                </Link>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <Link to="/admission-guidelines" className="text-center py-2.5 rounded-full bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold transition">
+                {tr('admission.guidelinesBtn')}
+              </Link>
+              <Link to="/gallery" className="text-center py-2.5 rounded-full bg-white border border-slate-200 hover:border-orange-300 text-navy-900 text-xs font-bold transition">
+                {tr('nav.Gallery')}
               </Link>
             </div>
           </div>
@@ -256,8 +272,8 @@ export const HomePage: React.FC = () => {
           <div className="lg:col-span-4 flex flex-col">
             <div className="flex items-center justify-between mb-3">
               <div>
-                <p className="text-xs font-extrabold uppercase tracking-wider text-navy-900">Latest Notices</p>
-                <p className="text-[11px] text-slate-500">Live updates from school office</p>
+                <p className="text-xs font-extrabold uppercase tracking-wider text-navy-900">{tr('latestNotices')}</p>
+                <p className="text-[11px] text-slate-500">{tr('liveUpdates')}</p>
               </div>
               <Link to="/notices" className="text-xs font-bold text-orange-600 hover:underline">
                 View All ({notices.length}) →

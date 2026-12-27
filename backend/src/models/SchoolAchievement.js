@@ -4,7 +4,9 @@ const schoolAchievementSchema = new mongoose.Schema(
   {
     schoolId: { type: mongoose.Schema.Types.ObjectId, ref: 'School', required: true, index: true },
     title: { type: String, required: true, trim: true },
+    titleHi: { type: String, default: '' },
     description: { type: String, required: true },
+    descriptionHi: { type: String, default: '' },
     category: { type: String, default: 'Academic Excellence' },
     badgeText: { type: String, default: 'ACHIEVEMENT • 2026' },
     date: { type: Date, default: Date.now },

@@ -34,3 +34,5 @@ export { default as ContactSettings } from './ContactSettings.js';
 export { default as OnlineTest } from './OnlineTest.js';
 export { default as OnlineTestAttempt } from './OnlineTestAttempt.js';
 export { default as PopupNotification } from './PopupNotification.js';
+export { default as AdmissionSession } from './AdmissionSession.js';
+export { default as AdmissionAlertSubscriber } from './AdmissionAlertSubscriber.js';

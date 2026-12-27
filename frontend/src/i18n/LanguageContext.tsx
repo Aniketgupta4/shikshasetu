@@ -9,7 +9,7 @@ interface LangContextValue {
   setLang: (l: Language) => void;
   toggleLang: () => void;
   t: (typeof translations)['en'];
-  tr: (key: string, fallback?: string) => string;
+  tr: (key: string, fallback?: string, options?: Record<string, any>) => string;
 }
 
 const LanguageContext = createContext<LangContextValue | null>(null);
@@ -35,8 +35,8 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   };
   const toggleLang = () => setLang(lang === 'en' ? 'hi' : 'en');
 
-  const tr = (key: string, fallback?: string) => {
-    const val = i18nT(key, { defaultValue: fallback || key });
+  const tr = (key: string, fallback?: string, options?: Record<string, any>) => {
+    const val = i18nT(key, { defaultValue: fallback || key, ...(options || {}) });
     return typeof val === 'string' ? val : fallback || key;
   };
 

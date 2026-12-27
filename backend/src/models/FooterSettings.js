@@ -4,13 +4,16 @@ const footerSettingsSchema = new mongoose.Schema(
   {
     schoolId: { type: mongoose.Schema.Types.ObjectId, ref: 'School', required: true, unique: true },
     description: { type: String, default: '' },
+    descriptionHi: { type: String, default: '' },
     copyrightText: { type: String, default: '© 2026 ShikshaSetu Model Senior Secondary School. All rights reserved.' },
+    copyrightTextHi: { type: String, default: '' },
     disclaimerText: { type: String, default: '' },
     columns: {
       type: [
         {
           heading: String,
-          links: [{ label: String, path: String }],
+          headingHi: String,
+          links: [{ label: String, labelHi: String, path: String }],
         },
       ],
       default: [],

@@ -111,8 +111,8 @@ export const DashboardLayout: React.FC<{
               className="w-9 h-9 rounded-full object-contain bg-white shrink-0 shadow-xs"
             />
             <div className="min-w-0 leading-tight">
-              <p className="font-extrabold text-sm truncate text-navy-900">ShikshaSetu</p>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-orange-600 truncate">{roleLabel}</p>
+              <p className="font-extrabold text-sm truncate text-navy-900">{tr('brand')}</p>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-orange-600 truncate">{tr(`roles.${roleLabel}`, roleLabel)}</p>
             </div>
           </Link>
           <button
@@ -158,7 +158,7 @@ export const DashboardLayout: React.FC<{
                             }`
                           }
                         >
-                          {ch.label}
+                          {tr(`nav.${ch.label}`, ch.label)}
                         </NavLink>
                       ))}
                     </div>
@@ -192,14 +192,14 @@ export const DashboardLayout: React.FC<{
             to="/"
             className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-navy-900 hover:bg-orange-50 hover:text-orange-700 transition"
           >
-            <ExternalLink className="w-3.5 h-3.5 text-orange-600" /> View Live Website
+            <ExternalLink className="w-3.5 h-3.5 text-orange-600" /> {tr('viewLiveSite')}
           </Link>
           <button
             type="button"
             onClick={handleLogout}
             className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-red-600 hover:bg-red-50 transition cursor-pointer"
           >
-            <LogOut className="w-3.5 h-3.5" /> Sign Out
+            <LogOut className="w-3.5 h-3.5" /> {tr('logout')}
           </button>
         </div>
       </aside>
@@ -217,8 +217,8 @@ export const DashboardLayout: React.FC<{
               <Menu className="w-5 h-5" />
             </button>
             <div className="min-w-0">
-              <p className="text-sm font-extrabold text-navy-900 truncate leading-tight">{title}</p>
-              <p className="text-[11px] text-slate-500 truncate">{user?.school?.name || 'ShikshaSetu School'}</p>
+              <p className="text-sm font-extrabold text-navy-900 truncate leading-tight">{tr(`portalTitles.${title}`, title)}</p>
+              <p className="text-[11px] text-slate-500 truncate">{user?.school?.name || tr('brand')}</p>
             </div>
           </div>
 
@@ -226,10 +226,11 @@ export const DashboardLayout: React.FC<{
             <button
               type="button"
               onClick={toggleLang}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-slate-200 text-xs font-semibold text-slate-700 hover:border-orange-300 hover:text-orange-700 cursor-pointer"
+              aria-label="Switch language"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-orange-200 bg-orange-50/70 text-xs font-bold text-orange-700 hover:bg-orange-100 cursor-pointer"
             >
               <Globe className="w-3.5 h-3.5 text-orange-600" />
-              <span className="hidden sm:inline">{lang === 'en' ? 'हिंदी' : 'EN'}</span>
+              <span>{lang === 'en' ? 'हिन्दी' : 'English'}</span>
             </button>
 
             <div className="relative">
@@ -250,9 +251,9 @@ export const DashboardLayout: React.FC<{
               {notifOpen && (
                 <div className="absolute right-0 mt-2 w-80 max-w-[90vw] bg-white rounded-2xl shadow-xl border border-orange-100 z-50 overflow-hidden">
                   <div className="px-4 py-2.5 bg-orange-600 text-white flex items-center justify-between">
-                    <span className="text-xs font-bold">Notifications</span>
+                    <span className="text-xs font-bold">{tr('notifications')}</span>
                     <button type="button" onClick={handleMarkAllRead} className="text-[11px] font-semibold hover:underline flex items-center gap-1 cursor-pointer">
-                      <CheckCheck className="w-3 h-3" /> Mark all read
+                      <CheckCheck className="w-3 h-3" /> {tr('markAllRead')}
                     </button>
                   </div>
                   <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">

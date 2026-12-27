@@ -27,6 +27,7 @@ import { ApiError } from '../utils/ApiError.js';
 import { sendSuccess } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { logAudit } from '../utils/audit.js';
+import { getActiveAdmissionWindowForSchool } from './admissionSessionController.js';
 
 // Aggregated public website CMS payload (zero hardcoded frontend content!)
 export const getPublicCmsPayload = asyncHandler(async (_req, res) => {
@@ -53,6 +54,7 @@ export const getPublicCmsPayload = asyncHandler(async (_req, res) => {
     totalTeachers,
     onlineTestsPublic,
     publishedExamsPublic,
+    admissionWindow,
   ] = await Promise.all([
     HomepageContent.findOne({ schoolId: sid }).lean(),
     PrincipalProfile.findOne({ schoolId: sid }).lean(),
@@ -99,6 +101,7 @@ export const getPublicCmsPayload = asyncHandler(async (_req, res) => {
       .sort({ publishedAt: -1 })
       .limit(6)
       .lean(),
+    getActiveAdmissionWindowForSchool(school),
   ]);
 
   const now = Date.now();
@@ -165,6 +168,7 @@ export const getPublicCmsPayload = asyncHandler(async (_req, res) => {
     liveStats: { totalStudents, totalTeachers, totalClasses: classes.length },
     upcomingExams,
     declaredResults,
+    admissionWindow,
   });
 });
 
