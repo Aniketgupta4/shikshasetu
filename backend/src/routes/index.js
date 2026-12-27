@@ -182,9 +182,9 @@ router.delete('/admission-sessions/:id', authenticate, authorize('super_admin'),
 
 // Documents (Secure private storage — never exposed publicly)
 router.post('/documents/upload', optionalAuth, uploadSingle, docCtrl.uploadDocument);
-router.get('/documents', authenticate, authorize('super_admin', 'teacher'), docCtrl.listPendingDocuments);
+router.get('/documents', authenticate, authorize('super_admin'), docCtrl.listPendingDocuments);
 router.get('/documents/:id/download', authenticate, docCtrl.downloadDocument);
-router.patch('/documents/:id/verify', authenticate, authorize('super_admin', 'teacher'), docCtrl.verifyDocument);
+router.patch('/documents/:id/verify', authenticate, authorize('super_admin'), docCtrl.verifyDocument);
 router.delete('/documents/:id', authenticate, authorize('super_admin'), docCtrl.deleteDocument);
 
 // Attendance

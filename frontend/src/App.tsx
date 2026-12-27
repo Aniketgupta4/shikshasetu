@@ -53,6 +53,7 @@ import { OnlineExamsPage } from './pages/shared/OnlineExamsPage';
 import { AdminOverview } from './pages/admin/AdminOverview';
 import { AdmissionsPage } from './pages/admin/AdmissionsPage';
 import { AdmissionSessionsPage } from './pages/admin/AdmissionSessionsPage';
+import { AdminDocVerificationPage } from './pages/admin/AdminDocVerificationPage';
 import { StudentsPage } from './pages/admin/StudentsPage';
 import { TeachersPage } from './pages/admin/TeachersPage';
 import { ClassesSectionsPage } from './pages/admin/ClassesSectionsPage';
@@ -100,7 +101,6 @@ import { NoticesManagePage, CalendarManagePage } from './pages/shared/NoticesCal
 import {
   TeacherOverview,
   TeacherMyClassesPage,
-  TeacherDocVerificationPage,
   TeacherProfilePage,
 } from './pages/teacher/TeacherPages';
 
@@ -155,6 +155,7 @@ const adminNav: NavItem[] = [
   },
   { to: '/admin/admission-sessions', label: 'Admission Sessions', icon: <Calendar className="w-4 h-4" /> },
   { to: '/admin/admissions', label: 'Admissions', icon: <ClipboardList className="w-4 h-4" /> },
+  { to: '/admin/documents', label: 'Document Verification', icon: <FileCheck2 className="w-4 h-4" /> },
   { to: '/admin/students', label: 'Student Management', icon: <Users className="w-4 h-4" /> },
   { to: '/admin/teachers', label: 'Teacher Management', icon: <GraduationCap className="w-4 h-4" /> },
   { to: '/admin/classes', label: 'Classes & Sections', icon: <Building2 className="w-4 h-4" /> },
@@ -184,7 +185,6 @@ const teacherNav: NavItem[] = [
   { to: '/teacher/students', label: 'My Students', icon: <Users className="w-4 h-4" /> },
   { to: '/teacher/attendance', label: 'Attendance', icon: <CalendarCheck className="w-4 h-4" /> },
   { to: '/teacher/attendance-analytics', label: 'Attendance Analytics', icon: <BarChart3 className="w-4 h-4" /> },
-  { to: '/teacher/documents', label: 'Document Verification', icon: <FileCheck2 className="w-4 h-4" /> },
   { to: '/teacher/exams', label: 'Examinations', icon: <BookOpenCheck className="w-4 h-4" /> },
   { to: '/teacher/online-exams', label: 'Online Examinations', icon: <ClipboardEdit className="w-4 h-4" /> },
   { to: '/teacher/marks', label: 'Marks Entry', icon: <ClipboardEdit className="w-4 h-4" /> },
@@ -282,6 +282,7 @@ export default function App() {
                   <Route path="admission-sessions" element={<AdmissionSessionsPage />} />
                   <Route path="admissions" element={<AdmissionsPage />} />
                   <Route path="admissions/:id" element={<AdmissionsPage />} />
+                  <Route path="documents" element={<AdminDocVerificationPage />} />
                   <Route path="classes" element={<ClassesSectionsPage />} />
                   <Route path="timetable" element={<TimetablePage />} />
                   <Route path="study-materials" element={<StudyMaterialsPage />} />
@@ -318,7 +319,6 @@ export default function App() {
                   <Route path="students" element={<StudentsPage />} />
                   <Route path="attendance" element={<AttendancePage />} />
                   <Route path="attendance-analytics" element={<AttendanceAnalyticsPage />} />
-                  <Route path="documents" element={<TeacherDocVerificationPage />} />
                   <Route path="exams" element={<ExamsResultsPage initialTab="exams" />} />
                   <Route path="online-exams" element={<OnlineExamsPage />} />
                   <Route path="marks" element={<ExamsResultsPage initialTab="marks" />} />

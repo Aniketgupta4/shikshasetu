@@ -106,11 +106,12 @@ export const downloadDocument = asyncHandler(async (req, res) => {
       throw new ApiError(403, 'You are not authorized to access this document.');
     }
   } else if (req.user.role === 'teacher') {
-    if (doc.studentId) {
-      const stu = await Student.findById(doc.studentId).select('classId sectionId').lean();
-      if (stu && !teacherHasSectionAccess(req.teacherProfile, stu.classId, stu.sectionId)) {
-        throw new ApiError(403, 'Not authorized to view this student\'s document.');
-      }
+    if (!doc.studentId) {
+      throw new ApiError(403, 'Only Headmaster / Super Admin can access admission documents.');
+    }
+    const stu = await Student.findById(doc.studentId).select('classId sectionId').lean();
+    if (!stu || !teacherHasSectionAccess(req.teacherProfile, stu.classId, stu.sectionId)) {
+      throw new ApiError(403, 'Not authorized to view this student\'s document.');
     }
   }
 
@@ -142,6 +143,10 @@ export const downloadDocument = asyncHandler(async (req, res) => {
 });
 
 export const verifyDocument = asyncHandler(async (req, res) => {
+  if (req.user.role !== 'super_admin') {
+    throw new ApiError(403, 'Only Headmaster / Super Admin can verify documents.');
+  }
+
   const { verificationStatus, verificationRemarks } = req.body;
   if (!['Pending', 'Verified', 'Rejected'].includes(verificationStatus)) {
     throw new ApiError(400, 'Invalid verification status.');
@@ -149,13 +154,6 @@ export const verifyDocument = asyncHandler(async (req, res) => {
 
   const doc = await StudentDocument.findOne({ _id: req.params.id, schoolId: req.schoolId });
   if (!doc) throw new ApiError(404, 'Document not found.');
-
-  if (req.user.role === 'teacher' && doc.studentId) {
-    const stu = await Student.findById(doc.studentId).select('classId sectionId').lean();
-    if (stu && !teacherHasSectionAccess(req.teacherProfile, stu.classId, stu.sectionId)) {
-      throw new ApiError(403, 'Not authorized to verify this student\'s document.');
-    }
-  }
 
   doc.verificationStatus = verificationStatus;
   doc.verificationRemarks = verificationRemarks || '';
@@ -177,19 +175,39 @@ export const verifyDocument = asyncHandler(async (req, res) => {
 });
 
 export const listPendingDocuments = asyncHandler(async (req, res) => {
-  const filter = { schoolId: req.schoolId };
-  if (req.query.status) filter.verificationStatus = req.query.status;
-  if (req.user.role === 'teacher') {
-    const sections = (req.teacherProfile?.assignments || []).map((a) => a.sectionId);
-    const students = await Student.find({ schoolId: req.schoolId, sectionId: { $in: sections } }).select('_id').lean();
-    filter.studentId = { $in: students.map((s) => s._id) };
+  if (req.user.role !== 'super_admin') {
+    throw new ApiError(403, 'Only Headmaster / Super Admin can access document verification.');
   }
+
+  // Show ONLY documents uploaded for new admission applications
+  const appFilter = { schoolId: req.schoolId };
+  if (req.query.includeAll !== 'true') {
+    appFilter.status = { $nin: ['Enrolled', 'Rejected'] };
+  }
+  const applications = await AdmissionApplication.find(appFilter).select('_id').lean();
+  const appIds = applications.map((a) => a._id);
+
+  if (appIds.length === 0) {
+    return sendSuccess(res, []);
+  }
+
+  const filter = {
+    schoolId: req.schoolId,
+    admissionApplicationId: { $in: appIds },
+  };
+  if (req.query.status && ['Pending', 'Verified', 'Rejected'].includes(req.query.status)) {
+    filter.verificationStatus = req.query.status;
+  }
+
   const docs = await StudentDocument.find(filter)
-    .populate('studentId', 'fullName studentId classId sectionId')
-    .populate('admissionApplicationId', 'applicationId studentName status')
+    .populate({
+      path: 'admissionApplicationId',
+      select: 'applicationId studentName status requestedClassId mobileNumber submittedAt createdAt',
+      populate: { path: 'requestedClassId', select: 'name' },
+    })
     .select('-storageKey')
     .sort({ createdAt: -1 })
-    .limit(100)
+    .limit(200)
     .lean();
   return sendSuccess(res, docs);
 });

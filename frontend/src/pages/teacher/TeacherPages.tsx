@@ -1,11 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, Users, CalendarCheck, ClipboardEdit, FileCheck2 } from 'lucide-react';
+import { BookOpen, Users, CalendarCheck, ClipboardEdit } from 'lucide-react';
 import { api, getApiError } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/ui/Toast';
 import { Card, PageHeader, StatCard, StatusBadge, Button, EmptyState, Field, inputCls } from '../../components/ui';
-import { DocumentPreviewModal } from '../../components/ui/DocumentPreviewModal';
 import { formatDate } from '../../utils/format';
 
 export const TeacherOverview: React.FC = () => {
@@ -99,59 +98,6 @@ export const TeacherMyClassesPage: React.FC = () => {
           ))}
         </div>
       )}
-    </div>
-  );
-};
-
-export const TeacherDocVerificationPage: React.FC = () => {
-  const toast = useToast();
-  const [docs, setDocs] = useState<any[]>([]);
-  const [previewDoc, setPreviewDoc] = useState<any | null>(null);
-
-  const load = async () => {
-    const { data } = await api.get('/documents');
-    setDocs(data.data || []);
-  };
-  useEffect(() => { load(); }, []);
-
-  const verify = async (id: string, status: 'Verified' | 'Rejected') => {
-    try {
-      await api.patch(`/documents/${id}/verify`, { verificationStatus: status });
-      toast.success(`Document ${status}.`);
-      load();
-    } catch (err) { toast.error(getApiError(err)); }
-  };
-
-  return (
-    <div className="space-y-5">
-      <PageHeader title="Document Verification" subtitle="Review and verify documents for your assigned students" />
-      <Card className="overflow-hidden">
-        {docs.length === 0 ? <EmptyState title="No documents pending review" /> : (
-          <div className="ss-table-wrap">
-            <table className="ss-table">
-              <thead><tr><th>Document</th><th>Type</th><th>Student / Application</th><th>Status</th><th>Actions</th></tr></thead>
-              <tbody>
-                {docs.map((d) => (
-                  <tr key={d._id}>
-                    <td className="font-semibold text-xs">{d.originalName}</td>
-                    <td className="text-xs capitalize">{d.documentType.replace(/_/g, ' ')}</td>
-                    <td className="text-xs">{d.studentId?.fullName || d.admissionApplicationId?.studentName || '-'}</td>
-                    <td><StatusBadge status={d.verificationStatus} /></td>
-                    <td>
-                      <div className="flex gap-1.5">
-                        <Button size="sm" variant="outline" onClick={() => setPreviewDoc(d)}><FileCheck2 className="w-3.5 h-3.5" /> View</Button>
-                        <Button size="sm" variant="success" onClick={() => verify(d._id, 'Verified')}>Verify</Button>
-                        <Button size="sm" variant="danger" onClick={() => verify(d._id, 'Rejected')}>Reject</Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
-      <DocumentPreviewModal doc={previewDoc} onClose={() => setPreviewDoc(null)} />
     </div>
   );
 };
