@@ -84,13 +84,9 @@ export const listOnlineTests = asyncHandler(async (req, res) => {
     if (!children.length) return sendSuccess(res, []);
     filter.classId = { $in: children.map((c) => c.classId) };
     filter.status = { $in: ['scheduled', 'published'] };
-  } else if (req.user.role === 'teacher') {
-    const classIds = (req.teacherProfile?.assignments || []).map((a) => a.classId);
-    filter.$or = [
-      { assignedTeacherId: req.teacherProfile?._id },
-      { createdBy: req.user._id },
-      { classId: { $in: classIds } },
-    ];
+  } else if (req.user.role === 'teacher' || req.user.role === 'super_admin') {
+    // Strict creator isolation: each Teacher & Super Admin sees ONLY the tests they created
+    filter.createdBy = req.user._id;
   }
 
   if (req.query.status) filter.status = req.query.status;
@@ -207,8 +203,8 @@ export const createOnlineTest = asyncHandler(async (req, res) => {
 export const updateOnlineTest = asyncHandler(async (req, res) => {
   const test = await OnlineTest.findOne({ _id: req.params.id, schoolId: req.schoolId });
   if (!test) throw new ApiError(404, 'Online test not found.');
-  if (req.user.role === 'teacher' && String(test.createdBy) !== String(req.user._id) && String(test.assignedTeacherId) !== String(req.teacherProfile?._id)) {
-    throw new ApiError(403, 'Not authorized to modify this test.');
+  if (String(test.createdBy) !== String(req.user._id)) {
+    throw new ApiError(403, 'You can only modify tests created by you.');
   }
   const updates = { ...req.body };
   delete updates._id;
@@ -301,6 +297,9 @@ export const saveAttemptAnswers = asyncHandler(async (req, res) => {
   if (new Date() > new Date(attempt.expiresAt)) {
     // Auto-submit on expiry!
     const test = await OnlineTest.findById(attempt.testId).lean();
+  if (!test || String(test.createdBy) !== String(req.user._id)) {
+    throw new ApiError(403, 'You can only evaluate attempts for tests created by you.');
+  }
     if (Array.isArray(req.body.answers)) attempt.answers = req.body.answers;
     const { updatedAnswers, objectiveScore, needsManual } = evaluateObjectiveAnswers(test, attempt);
     attempt.answers = updatedAnswers;
@@ -338,6 +337,9 @@ export const submitTestAttempt = asyncHandler(async (req, res) => {
   }
 
   const test = await OnlineTest.findById(attempt.testId).lean();
+  if (!test || String(test.createdBy) !== String(req.user._id)) {
+    throw new ApiError(403, 'You can only evaluate attempts for tests created by you.');
+  }
   const school = await School.findById(req.schoolId).lean();
 
   if (Array.isArray(req.body.answers)) {
@@ -391,6 +393,9 @@ export const submitTestAttempt = asyncHandler(async (req, res) => {
 export const listTestAttempts = asyncHandler(async (req, res) => {
   const test = await OnlineTest.findOne({ _id: req.params.id, schoolId: req.schoolId }).lean();
   if (!test) throw new ApiError(404, 'Test not found.');
+  if (String(test.createdBy) !== String(req.user._id)) {
+    throw new ApiError(403, 'You can only view attempts for tests created by you.');
+  }
   const attempts = await OnlineTestAttempt.find({ testId: test._id, schoolId: req.schoolId })
     .populate('studentId', 'fullName studentId rollNumber classId sectionId')
     .sort({ totalScore: -1, createdAt: -1 })
@@ -403,6 +408,9 @@ export const evaluateAttempt = asyncHandler(async (req, res) => {
   const attempt = await OnlineTestAttempt.findOne({ _id: req.params.attemptId, schoolId: req.schoolId });
   if (!attempt) throw new ApiError(404, 'Attempt not found.');
   const test = await OnlineTest.findById(attempt.testId).lean();
+  if (!test || String(test.createdBy) !== String(req.user._id)) {
+    throw new ApiError(403, 'You can only evaluate attempts for tests created by you.');
+  }
   const school = await School.findById(req.schoolId).lean();
 
   let descScore = 0;
@@ -440,6 +448,9 @@ export const evaluateAttempt = asyncHandler(async (req, res) => {
 export const publishTestResults = asyncHandler(async (req, res) => {
   const test = await OnlineTest.findOne({ _id: req.params.id, schoolId: req.schoolId });
   if (!test) throw new ApiError(404, 'Test not found.');
+  if (String(test.createdBy) !== String(req.user._id)) {
+    throw new ApiError(403, 'You can only publish results for tests created by you.');
+  }
 
   const resUpd = await OnlineTestAttempt.updateMany(
     { testId: test._id, status: { $in: ['submitted', 'auto_submitted', 'evaluated', 'published'] } },
