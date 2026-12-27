@@ -62,9 +62,11 @@ export const LoginPage: React.FC = () => {
         {bannerImg && <img src={bannerImg} alt="" className="absolute inset-0 w-full h-full object-cover opacity-15" />}
         <div className="relative space-y-5">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-full bg-white text-orange-600 flex items-center justify-center shrink-0 shadow">
-              <GraduationCap className="w-7 h-7" />
-            </div>
+            <img
+              src="/images/school-logo.png"
+              alt="ShikshaSetu School Logo"
+              className="w-12 h-12 rounded-full object-contain bg-white p-0.5 shrink-0 shadow"
+            />
             <div>
               <h1 className="text-2xl font-extrabold text-white leading-tight">{cms?.school?.name?.split(' ').slice(0, 2).join(' ') || 'ShikshaSetu'}</h1>
               <p className="text-[11px] uppercase tracking-wider text-orange-100 font-bold">Secure Role-Based Portal</p>

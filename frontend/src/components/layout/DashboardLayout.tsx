@@ -105,9 +105,11 @@ export const DashboardLayout: React.FC<{
         <div className="orange-accent-bar shrink-0" />
         <div className="px-4 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
           <Link to="/" className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-full bg-orange-50 border-2 border-orange-500 flex items-center justify-center shrink-0">
-              <GraduationCap className="w-5 h-5 text-navy-900" />
-            </div>
+            <img
+              src="/images/school-logo.png"
+              alt="ShikshaSetu Logo"
+              className="w-9 h-9 rounded-full object-contain bg-white shrink-0 shadow-xs"
+            />
             <div className="min-w-0 leading-tight">
               <p className="font-extrabold text-sm truncate text-navy-900">ShikshaSetu</p>
               <p className="text-[10px] font-bold uppercase tracking-wider text-orange-600 truncate">{roleLabel}</p>

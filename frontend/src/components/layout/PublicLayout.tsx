@@ -146,13 +146,11 @@ export const PublicLayout: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 h-[74px] flex items-center justify-between gap-4">
           {/* School Brand */}
           <Link to="/" className="flex items-center gap-3 min-w-0 shrink-0 group">
-            {logoUrl ? (
-              <img src={logoUrl} alt={school?.name || 'School Logo'} className="w-11 h-11 rounded-full object-cover border-2 border-orange-500/70" />
-            ) : (
-              <div className="w-11 h-11 rounded-full bg-white border-2 border-orange-500 flex items-center justify-center shrink-0 shadow-xs">
-                <GraduationCap className="w-6 h-6 text-navy-900" />
-              </div>
-            )}
+            <img
+              src={logoUrl || '/images/school-logo.png'}
+              alt={school?.name || 'ShikshaSetu School Logo'}
+              className="w-11 h-11 rounded-full object-contain bg-white shrink-0 shadow-xs"
+            />
             <div className="min-w-0 leading-tight">
               <p className="font-extrabold text-sm sm:text-base tracking-tight text-navy-900 uppercase truncate max-w-[180px] sm:max-w-[230px]">
                 {school?.name ? school.name.split(' ').slice(0, 2).join(' ') : 'ShikshaSetu'}
@@ -249,13 +247,11 @@ export const PublicLayout: React.FC = () => {
           {/* Brand & Contact Box */}
           <div className="lg:col-span-4 space-y-5">
             <div className="flex items-center gap-3">
-              {logoUrl ? (
-                <img src={logoUrl} alt={school?.name} className="w-11 h-11 rounded-full object-cover border-2 border-orange-400" />
-              ) : (
-                <div className="w-11 h-11 rounded-full bg-white flex items-center justify-center shrink-0">
-                  <GraduationCap className="w-6 h-6 text-navy-900" />
-                </div>
-              )}
+              <img
+                src={logoUrl || '/images/school-logo.png'}
+                alt={school?.name || 'ShikshaSetu School Logo'}
+                className="w-11 h-11 rounded-full object-contain bg-white shrink-0 shadow-xs"
+              />
               <div className="leading-tight">
                 <p className="font-extrabold text-white text-sm uppercase tracking-wide">{school?.name || 'ShikshaSetu School'}</p>
                 <p className="text-[11px] font-bold text-orange-400 uppercase tracking-wider">Classes IX – XII</p>
