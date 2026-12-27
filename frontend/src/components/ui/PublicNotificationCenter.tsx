@@ -60,7 +60,7 @@ export function usePublicNotifications() {
 }
 
 export const PublicNotificationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { lang } = useLanguage();
+  const { lang, tr } = useLanguage();
   const navigate = useNavigate();
   const [items, setItems] = useState<any[]>([]);
   const [dismissedIds, setDismissedIds] = useState<string[]>(() => readIds(DISMISSED_KEY));
@@ -138,7 +138,7 @@ export const PublicNotificationProvider: React.FC<{ children: React.ReactNode }>
           <div className="px-4 py-2.5 flex items-center justify-between gap-2 bg-orange-50/70 border-b border-orange-100">
             <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${priorityStyle(currentPopup.priority)}`}>
               {categoryIcon(currentPopup.category)}
-              <span className="truncate max-w-[180px]">{currentPopup.category}</span>
+              <span className="truncate max-w-[180px]">{tr(`popupCategories.${currentPopup.category}`, currentPopup.category)}</span>
             </span>
             <button
               type="button"
@@ -168,7 +168,7 @@ export const PublicNotificationProvider: React.FC<{ children: React.ReactNode }>
                 onClick={() => openDetail(currentPopup)}
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold transition cursor-pointer"
               >
-                View Details <ArrowRight className="w-3 h-3" />
+                {tr('viewDetails')} <ArrowRight className="w-3 h-3" />
               </button>
               <div className="flex items-center gap-1.5">
                 {popupQueue.length > 1 && (
@@ -179,7 +179,7 @@ export const PublicNotificationProvider: React.FC<{ children: React.ReactNode }>
                   </>
                 )}
                 <button type="button" onClick={() => setCenterOpen(true)} className="text-[11px] font-semibold text-orange-600 hover:underline ml-1 cursor-pointer">
-                  All
+                  {tr('all')}
                 </button>
               </div>
             </div>
@@ -208,17 +208,17 @@ export const PublicNotificationProvider: React.FC<{ children: React.ReactNode }>
       <Modal
         open={Boolean(detailItem)}
         onClose={() => { if (detailItem) dismissPopup(detailItem._id); setDetailItem(null); }}
-        title={detailItem?.category || 'Announcement'}
+        title={detailItem?.category ? tr(`popupCategories.${detailItem.category}`, detailItem.category) : tr('importantNotice')}
         maxWidthClass="max-w-lg"
       >
         {detailItem && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-2">
               <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${priorityStyle(detailItem.priority)}`}>
-                {detailItem.priority}
+                {lang === 'hi' ? (detailItem.priority === 'Urgent' ? 'अति आवश्यक' : detailItem.priority === 'Important' ? 'महत्वपूर्ण' : 'सामान्य') : detailItem.priority}
               </span>
-              <span className="text-xs text-slate-500">Published: {formatDate(detailItem.publishAt)}</span>
-              {detailItem.expiresAt && <span className="text-xs text-amber-700 font-medium">Valid till: {formatDate(detailItem.expiresAt)}</span>}
+              <span className="text-xs text-slate-500">{lang === 'hi' ? 'प्रकाशित:' : 'Published:'} {formatDate(detailItem.publishAt)}</span>
+              {detailItem.expiresAt && <span className="text-xs text-amber-700 font-medium">{lang === 'hi' ? 'वैध:' : 'Valid till:'} {formatDate(detailItem.expiresAt)}</span>}
             </div>
             <h2 className="text-xl font-extrabold text-navy-900">
               {lang === 'hi' && detailItem.titleHi ? detailItem.titleHi : detailItem.title}
@@ -238,16 +238,16 @@ export const PublicNotificationProvider: React.FC<{ children: React.ReactNode }>
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-orange-300 bg-orange-50 text-orange-700 text-xs font-bold hover:bg-orange-100"
               >
-                <FileDown className="w-4 h-4" /> {detailItem.attachmentName || 'Download Attachment'}
+                <FileDown className="w-4 h-4" /> {detailItem.attachmentName || tr('downloadPdf')}
               </a>
             )}
             <div className="flex flex-wrap justify-end gap-2 pt-3 border-t border-slate-100">
               <Button variant="outline" size="sm" onClick={() => { dismissPopup(detailItem._id); setDetailItem(null); }}>
-                Close
+                {tr('close')}
               </Button>
               {detailItem.actionLink && (
                 <Button size="sm" onClick={() => handleAction(detailItem)}>
-                  {detailItem.actionLabel || 'Open Page'} <ArrowRight className="w-3.5 h-3.5" />
+                  {tr('viewDetails')} <ArrowRight className="w-3.5 h-3.5" />
                 </Button>
               )}
             </div>
@@ -256,16 +256,20 @@ export const PublicNotificationProvider: React.FC<{ children: React.ReactNode }>
       </Modal>
 
       {/* Notification Center Drawer (Reopen Dismissed Announcements Anytime!) */}
-      <Modal open={centerOpen} onClose={() => setCenterOpen(false)} title="School Notification Center" maxWidthClass="max-w-xl">
+      <Modal open={centerOpen} onClose={() => setCenterOpen(false)} title={lang === 'hi' ? 'विद्यालय सूचना केंद्र' : 'School Notification Center'} maxWidthClass="max-w-xl">
         <div className="space-y-3">
           <div className="flex items-center justify-between text-xs pb-2 border-b border-slate-100">
-            <span className="font-semibold text-slate-600">{centerItems.length} active announcement(s) • {unreadCount} unread</span>
+            <span className="font-semibold text-slate-600">
+              {lang === 'hi'
+                ? `${centerItems.length} सक्रिय सूचनाएँ • ${unreadCount} अपठित`
+                : `${centerItems.length} active announcement(s) • ${unreadCount} unread`}
+            </span>
             <button type="button" onClick={markAllRead} className="inline-flex items-center gap-1 font-bold text-orange-600 hover:underline cursor-pointer">
-              <CheckCheck className="w-3.5 h-3.5" /> Mark all read
+              <CheckCheck className="w-3.5 h-3.5" /> {tr('markAllRead')}
             </button>
           </div>
           {centerItems.length === 0 ? (
-            <p className="text-sm text-slate-500 py-8 text-center">No active school announcements right now.</p>
+            <p className="text-sm text-slate-500 py-8 text-center">{tr('noNotifications')}</p>
           ) : (
             <div className="space-y-2.5 max-h-[60vh] overflow-y-auto pr-1">
               {centerItems.map((n) => {
@@ -278,11 +282,11 @@ export const PublicNotificationProvider: React.FC<{ children: React.ReactNode }>
                     className={`w-full text-left p-3.5 rounded-xl border transition cursor-pointer ${isRead ? 'bg-white border-slate-200 hover:border-orange-300' : 'bg-orange-50/80 border-orange-200 hover:border-orange-400'}`}
                   >
                     <div className="flex items-center justify-between gap-2 mb-1">
-                      <StatusBadge status={n.category} />
+                      <StatusBadge status={tr(`popupCategories.${n.category}`, n.category)} />
                       <span className="text-[10px] font-bold text-slate-500">{formatDate(n.publishAt)}</span>
                     </div>
                     <p className="font-bold text-navy-900 text-sm">{lang === 'hi' && n.titleHi ? n.titleHi : n.title}</p>
-                    <p className="text-xs text-slate-600 line-clamp-2 mt-0.5">{n.description}</p>
+                    <p className="text-xs text-slate-600 line-clamp-2 mt-0.5">{lang === 'hi' && n.descriptionHi ? n.descriptionHi : n.description}</p>
                   </button>
                 );
               })}

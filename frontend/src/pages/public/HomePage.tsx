@@ -276,7 +276,7 @@ export const HomePage: React.FC = () => {
                 <p className="text-[11px] text-slate-500">{tr('liveUpdates')}</p>
               </div>
               <Link to="/notices" className="text-xs font-bold text-orange-600 hover:underline">
-                View All ({notices.length}) →
+                {tr('viewAll')} ({notices.length}) →
               </Link>
             </div>
             <div className="space-y-2.5 flex-1">
@@ -288,14 +288,14 @@ export const HomePage: React.FC = () => {
                 >
                   <div className="w-11 h-11 rounded-xl bg-orange-50 border border-orange-200 text-orange-700 flex flex-col items-center justify-center shrink-0">
                     <span className="text-[9px] font-bold uppercase leading-none">
-                      {new Date(n.publishDate).toLocaleString('en-IN', { month: 'short' })}
+                      {new Date(n.publishDate).toLocaleString(lang === 'hi' ? 'hi-IN' : 'en-IN', { month: 'short' })}
                     </span>
                     <span className="text-sm font-extrabold leading-tight">
                       {new Date(n.publishDate).getDate()}
                     </span>
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-navy-900 line-clamp-1">{n.title}</p>
+                    <p className="text-xs font-bold text-navy-900 line-clamp-1">{pickLang(n.title, n.titleHi, lang)}</p>
                     <p className="text-[11px] text-orange-600 font-semibold mt-0.5">{n.category}</p>
                     <p className="text-[10px] text-slate-500 flex items-center gap-1 mt-0.5"><Clock className="w-3 h-3" /> {formatDate(n.publishDate)}</p>
                   </div>
@@ -322,17 +322,17 @@ export const HomePage: React.FC = () => {
           <div className="max-w-xl bg-white/95 backdrop-blur-sm rounded-3xl p-7 sm:p-9 shadow-xl border border-orange-100 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-2xl sm:text-3xl font-extrabold text-navy-900">
-                {homepage?.whoWeAreHeading || 'Who We Are'}
+                {pickLang(homepage?.whoWeAreHeading, homepage?.whoWeAreHeadingHi, lang) || (lang === 'hi' ? 'हमारे बारे में' : 'Who We Are')}
               </h2>
               <Link
                 to={homepage?.whoWeAreCtaLink || '/about'}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-navy-900 hover:bg-orange-600 text-white text-xs font-bold transition"
               >
-                {homepage?.whoWeAreCtaText || 'More About Us'} <ArrowRight className="w-3.5 h-3.5" />
+                {pickLang(homepage?.whoWeAreCtaText, homepage?.whoWeAreCtaTextHi, lang) || (lang === 'hi' ? 'और जानें' : 'More About Us')} <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>
             <div className="orange-accent-bar w-20 rounded-full" />
-            <p className="text-sm text-slate-700 leading-relaxed">{homepage?.whoWeAreText}</p>
+            <p className="text-sm text-slate-700 leading-relaxed">{pickLang(homepage?.whoWeAreText, homepage?.whoWeAreTextHi, lang)}</p>
           </div>
         </div>
       </section>
@@ -344,12 +344,12 @@ export const HomePage: React.FC = () => {
         <div className="lg:col-span-5">
           <div className="bg-white rounded-3xl p-8 sm:p-10 shadow-[0_14px_40px_rgba(11,31,58,0.08)] border border-orange-100 text-center space-y-4">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 text-orange-700 text-[10px] font-bold uppercase tracking-widest">
-              <span className="w-1.5 h-1.5 rounded-full bg-orange-500" /> {homepage?.missionBadge || 'FOUNDATION TO EXCELLENCE'}
+              <span className="w-1.5 h-1.5 rounded-full bg-orange-500" /> {pickLang(homepage?.missionBadge, homepage?.missionBadgeHi, lang) || (lang === 'hi' ? 'नींव से उत्कृष्टता तक' : 'FOUNDATION TO EXCELLENCE')}
             </span>
             <h3 className="text-3xl sm:text-4xl font-extrabold italic leading-tight text-navy-900">
-              {homepage?.missionQuotePrefix || 'Shaping'}{' '}
-              <span className="text-orange-600 block">{homepage?.missionQuoteOrange || "India's Next"}</span>
-              {homepage?.missionQuoteSuffix || 'Generation'}
+              {lang === 'hi' ? 'भारत की' : (homepage?.missionQuotePrefix || 'Shaping')}{' '}
+              <span className="text-orange-600 block">{lang === 'hi' ? 'अगली पीढ़ी का' : (homepage?.missionQuoteOrange || "India's Next")}</span>
+              {lang === 'hi' ? 'निर्माण' : (homepage?.missionQuoteSuffix || 'Generation')}
             </h3>
             <div className="w-36 h-1.5 rounded-full bg-gradient-to-r from-orange-500 to-amber-300 mx-auto" />
           </div>
@@ -357,18 +357,18 @@ export const HomePage: React.FC = () => {
         <div className="lg:col-span-7 space-y-4">
           <div className="w-12 h-1 rounded-full bg-orange-500" />
           <h2 className="text-3xl sm:text-4xl font-extrabold text-navy-900 leading-tight">
-            {homepage?.missionHeading || 'Why We'}{' '}
-            <span className="text-orange-600 block sm:inline">{homepage?.missionHeadingOrange || 'Educate'}</span>
+            {pickLang(homepage?.missionHeading, homepage?.missionHeadingHi, lang) || (lang === 'hi' ? 'हम क्यों' : 'Why We')}{' '}
+            <span className="text-orange-600 block sm:inline">{pickLang(homepage?.missionHeadingOrange, homepage?.missionHeadingOrangeHi, lang) || (lang === 'hi' ? 'शिक्षित करते हैं' : 'Educate')}</span>
           </h2>
           <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl">
-            {homepage?.missionText}
+            {pickLang(homepage?.missionText, homepage?.missionTextHi, lang)}
           </p>
           <div className="pt-2">
             <Link
               to={homepage?.missionCtaLink || '/classes-facilities'}
               className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-orange-600 hover:bg-orange-700 text-white text-sm font-bold shadow-[0_6px_18px_rgba(234,88,12,0.25)] transition"
             >
-              {homepage?.missionCtaText || 'Our Vision & Facilities'} <ArrowRight className="w-4 h-4" />
+              {pickLang(homepage?.missionCtaText, homepage?.missionCtaTextHi, lang) || tr('exploreAllFacilities')} <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
         </div>
@@ -390,8 +390,8 @@ export const HomePage: React.FC = () => {
             <div className="relative bg-white/95 backdrop-blur-sm rounded-2xl p-5 sm:p-6 shadow-md max-w-xl w-full flex flex-wrap items-center justify-between gap-4">
               <div>
                 <h2 className="text-2xl sm:text-3xl font-extrabold text-navy-900">
-                  {homepage?.campusBannerTitle || 'Campus &'}{' '}
-                  <span className="text-orange-600">{homepage?.campusBannerHighlight || 'Facilities'}</span>
+                  {pickLang(homepage?.campusBannerTitle, homepage?.campusBannerTitleHi, lang) || (lang === 'hi' ? 'परिसर एवं' : 'Campus &')}{' '}
+                  <span className="text-orange-600">{pickLang(homepage?.campusBannerHighlight, homepage?.campusBannerHighlightHi, lang) || (lang === 'hi' ? 'सुविधाएँ' : 'Facilities')}</span>
                 </h2>
                 <div className="w-12 h-1 rounded-full bg-orange-500 mt-2" />
               </div>
@@ -399,7 +399,7 @@ export const HomePage: React.FC = () => {
                 to={homepage?.campusBannerCtaLink || '/classes-facilities'}
                 className="px-5 py-2.5 rounded-full bg-navy-900 hover:bg-orange-600 text-white text-xs font-bold transition"
               >
-                {homepage?.campusBannerCtaText || 'Explore All'} →
+                {pickLang(homepage?.campusBannerCtaText, homepage?.campusBannerCtaTextHi, lang) || tr('exploreAllFacilities')} →
               </Link>
             </div>
           </div>
@@ -409,7 +409,7 @@ export const HomePage: React.FC = () => {
               <div key={f._id} className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden hover:border-orange-300 hover:shadow-md transition group">
                 {f.imageUrl && (
                   <div className="aspect-[16/9] overflow-hidden bg-slate-100">
-                    <img src={resolveMediaUrl(f.imageUrl)} alt={f.title} className="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+                    <img src={resolveMediaUrl(f.imageUrl)} alt={pickLang(f.title, f.titleHi, lang)} className="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
                   </div>
                 )}
                 <div className="p-5 space-y-2">
@@ -417,9 +417,9 @@ export const HomePage: React.FC = () => {
                     <div className="w-9 h-9 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
                       {ICON_MAP[f.icon] || <Building2 className="w-5 h-5" />}
                     </div>
-                    <h3 className="font-bold text-navy-900 text-base">{f.title}</h3>
+                    <h3 className="font-bold text-navy-900 text-base">{pickLang(f.title, f.titleHi, lang)}</h3>
                   </div>
-                  <p className="text-xs sm:text-[13px] text-slate-600 leading-relaxed">{f.description}</p>
+                  <p className="text-xs sm:text-[13px] text-slate-600 leading-relaxed">{pickLang(f.description, f.descriptionHi, lang)}</p>
                 </div>
               </div>
             ))}
@@ -433,13 +433,13 @@ export const HomePage: React.FC = () => {
       <section className="max-w-7xl mx-auto px-4 py-16 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center dock-safe">
         <div className="lg:col-span-6 space-y-5">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 text-orange-700 text-[10px] font-bold uppercase tracking-widest">
-            <span className="w-1.5 h-1.5 rounded-full bg-orange-500" /> {homepage?.achievementsEyebrow || 'OUR IMPACT'}
+            <span className="w-1.5 h-1.5 rounded-full bg-orange-500" /> {lang === 'hi' ? 'हमारा प्रभाव' : (homepage?.achievementsEyebrow || 'OUR IMPACT')}
           </span>
           <h2 className="text-3xl sm:text-4xl font-extrabold text-navy-900 leading-tight">
-            {homepage?.achievementsHeading || 'Records &'}{' '}
-            <span className="text-orange-600 block">{homepage?.achievementsHighlight || 'Achievements'}</span>
+            {pickLang(homepage?.achievementsHeading, homepage?.achievementsHeadingHi, lang) || (lang === 'hi' ? 'उपलब्धियाँ एवं' : 'Records &')}{' '}
+            <span className="text-orange-600 block">{pickLang(homepage?.achievementsHighlight, homepage?.achievementsHighlightHi, lang) || (lang === 'hi' ? 'गौरव' : 'Achievements')}</span>
           </h2>
-          <p className="text-sm text-slate-600 leading-relaxed max-w-lg">{homepage?.achievementsSubtext}</p>
+          <p className="text-sm text-slate-600 leading-relaxed max-w-lg">{pickLang(homepage?.achievementsSubtext, homepage?.achievementsSubtextHi, lang)}</p>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
             {(homepage?.impactStats || []).slice(0, 4).map((st: any, i: number) => {
@@ -448,7 +448,7 @@ export const HomePage: React.FC = () => {
                 <div key={i} className={`rounded-2xl p-4 border text-center space-y-1.5 ${t.bg}`}>
                   <Award className={`w-5 h-5 mx-auto ${t.icon}`} />
                   <p className="text-xl font-extrabold text-navy-900 tabular-nums">{st.value}</p>
-                  <p className="text-[11px] font-semibold text-slate-600 leading-snug">{st.label}</p>
+                  <p className="text-[11px] font-semibold text-slate-600 leading-snug">{pickLang(st.label, st.labelHi, lang)}</p>
                   <div className={`w-7 h-1 rounded-full mx-auto ${t.bar}`} />
                 </div>
               );
@@ -505,7 +505,7 @@ export const HomePage: React.FC = () => {
               <h2 className="text-2xl font-extrabold text-navy-900">{tr('upcomingExams')}</h2>
               <p className="text-xs text-slate-500 mt-0.5">{tr('upcomingExamsSub')}</p>
             </div>
-            <Link to="/login" className="text-xs font-bold text-orange-600 hover:underline">Student Login →</Link>
+            <Link to="/login" className="text-xs font-bold text-orange-600 hover:underline">{tr('studentLogin')} →</Link>
           </div>
           {upcomingExams.length === 0 ? (
             <div className="bg-orange-50/40 border border-dashed border-orange-200 rounded-2xl p-8 text-center text-sm text-slate-500">
@@ -531,7 +531,7 @@ export const HomePage: React.FC = () => {
                     {ex.instructions && <p className="text-[11px] text-slate-600 line-clamp-2">{ex.instructions}</p>}
                   </div>
                   <Link to="/login" className="text-xs font-bold text-orange-600 hover:underline inline-flex items-center gap-1">
-                    {ex.status === 'Available' ? 'Attempt via Portal' : 'View Details'} <ArrowRight className="w-3 h-3" />
+                    {ex.status === 'Available' ? tr('attemptViaPortal') : tr('viewDetails')} <ArrowRight className="w-3 h-3" />
                   </Link>
                 </div>
               ))}
@@ -579,20 +579,20 @@ export const HomePage: React.FC = () => {
           <div className="max-w-7xl mx-auto px-4 dock-safe">
             <div className="flex flex-wrap items-end justify-between gap-3 mb-7">
               <div>
-                <p className="text-xs font-bold uppercase tracking-widest text-orange-600">Campus Moments</p>
-                <h2 className="text-2xl sm:text-3xl font-extrabold text-navy-900">Photo Gallery</h2>
+                <p className="text-xs font-bold uppercase tracking-widest text-orange-600">{tr('campusMoments')}</p>
+                <h2 className="text-2xl sm:text-3xl font-extrabold text-navy-900">{tr('photoGallery')}</h2>
               </div>
-              <Link to="/gallery" className="text-sm font-bold text-orange-600 hover:underline">View Full Gallery →</Link>
+              <Link to="/gallery" className="text-sm font-bold text-orange-600 hover:underline">{tr('viewFullGallery')} →</Link>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
               {gallery.slice(0, 3).map((g: any) => (
                 <div key={g._id} className="bg-white rounded-2xl overflow-hidden border border-slate-200 shadow-xs hover:shadow-md transition group">
                   <div className="aspect-[16/10] overflow-hidden bg-slate-100">
-                    <img src={resolveMediaUrl(g.imageUrl)} alt={g.title} className="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+                    <img src={resolveMediaUrl(g.imageUrl)} alt={pickLang(g.title, g.titleHi, lang)} className="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
                   </div>
                   <div className="p-4">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-orange-600">{g.category}</span>
-                    <h3 className="font-bold text-navy-900 text-sm mt-0.5">{g.title}</h3>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-orange-600">{pickLang(g.category, g.categoryHi, lang)}</span>
+                    <h3 className="font-bold text-navy-900 text-sm mt-0.5">{pickLang(g.title, g.titleHi, lang)}</h3>
                   </div>
                 </div>
               ))}
@@ -605,10 +605,10 @@ export const HomePage: React.FC = () => {
         <section className="max-w-7xl mx-auto px-4 py-14 dock-safe">
           <div className="flex flex-wrap items-end justify-between gap-3 mb-7">
             <div>
-              <p className="text-xs font-bold uppercase tracking-widest text-orange-600">Our Educators</p>
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-navy-900">Faculty &amp; Teachers</h2>
+              <p className="text-xs font-bold uppercase tracking-widest text-orange-600">{lang === 'hi' ? 'हमारे शिक्षक' : 'Our Educators'}</p>
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-navy-900">{lang === 'hi' ? 'शिक्षक वृंद' : 'Faculty & Teachers'}</h2>
             </div>
-            <Link to="/faculty" className="text-sm font-bold text-orange-600 hover:underline">Meet All Faculty →</Link>
+            <Link to="/faculty" className="text-sm font-bold text-orange-600 hover:underline">{lang === 'hi' ? 'सभी शिक्षक देखें →' : 'Meet All Faculty →'}</Link>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {faculty.slice(0, 4).map((f: any) => (
@@ -622,8 +622,8 @@ export const HomePage: React.FC = () => {
                 </div>
                 <div>
                   <h3 className="font-bold text-navy-900 text-sm">{f.fullName}</h3>
-                  <p className="text-xs font-semibold text-orange-600">{f.designation}</p>
-                  <p className="text-[11px] text-slate-500 mt-1">{f.subject} • {f.experience}</p>
+                  <p className="text-xs font-semibold text-orange-600">{pickLang(f.designation, f.designationHi, lang)}</p>
+                  <p className="text-[11px] text-slate-500 mt-1">{pickLang(f.subject, f.subjectHi, lang)} • {f.experience}</p>
                 </div>
               </div>
             ))}

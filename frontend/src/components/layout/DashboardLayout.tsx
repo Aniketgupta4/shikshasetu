@@ -258,7 +258,7 @@ export const DashboardLayout: React.FC<{
                   </div>
                   <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
                     {notifications.length === 0 ? (
-                      <p className="p-5 text-xs text-slate-500 text-center">No notifications yet.</p>
+                      <p className="p-5 text-xs text-slate-500 text-center">{tr('noNotifications')}</p>
                     ) : (
                       notifications.slice(0, 12).map((n) => (
                         <div
@@ -288,7 +288,7 @@ export const DashboardLayout: React.FC<{
               </div>
               <div className="leading-tight">
                 <p className="text-xs font-bold text-navy-900 max-w-[140px] truncate">{user?.name}</p>
-                <p className="text-[10px] font-semibold text-orange-600">{roleLabel}</p>
+                <p className="text-[10px] font-semibold text-orange-600">{tr(`roles.${roleLabel}`, roleLabel)}</p>
               </div>
             </div>
           </div>
@@ -317,7 +317,7 @@ export const DashboardLayout: React.FC<{
             </Field>
             <div className="flex items-center justify-between pt-2">
               <Button variant="ghost" size="sm" onClick={handleLogout}>{tr('logout', 'Sign Out')}</Button>
-              <Button type="submit" disabled={pwBusy}>{pwBusy ? 'Updating...' : tr('auth.updatePassword', 'Update Password')}</Button>
+              <Button type="submit" disabled={pwBusy}>{pwBusy ? tr('loading') : tr('auth.updatePassword', 'Update Password')}</Button>
             </div>
           </form>
         </div>

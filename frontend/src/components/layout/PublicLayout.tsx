@@ -28,7 +28,7 @@ import { PublicNotificationProvider, usePublicNotifications } from '../ui/Public
 
 const AboveFoldAnnouncementStrip: React.FC = () => {
   const notif = usePublicNotifications();
-  const { lang } = useLanguage();
+  const { lang, tr } = useLanguage();
   if (!notif || !notif.items.length) return null;
   const top = notif.items[0];
   return (
@@ -40,7 +40,7 @@ const AboveFoldAnnouncementStrip: React.FC = () => {
           className="flex items-center gap-2.5 min-w-0 text-left group cursor-pointer"
         >
           <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-orange-600 text-white text-[10px] font-bold uppercase tracking-wider">
-            <Megaphone className="w-3 h-3" /> {top.category}
+            <Megaphone className="w-3 h-3" /> {tr(`popupCategories.${top.category}`, top.category)}
           </span>
           <span className="text-xs sm:text-[13px] font-bold text-navy-900 truncate group-hover:text-orange-700 transition">
             {lang === 'hi' && top.titleHi ? top.titleHi : top.title}
@@ -49,11 +49,11 @@ const AboveFoldAnnouncementStrip: React.FC = () => {
         <button
           type="button"
           onClick={notif.openCenter}
-          aria-label={`Open Notification Center (${notif.unreadCount} unread)`}
+          aria-label={`${tr('notifications')} (${notif.unreadCount})`}
           className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-orange-300 text-orange-700 hover:bg-orange-600 hover:text-white text-[11px] font-bold transition cursor-pointer"
         >
           <Bell className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Notifications</span>
+          <span className="hidden sm:inline">{tr('notifications')}</span>
           {notif.unreadCount > 0 && (
             <span className="px-1.5 py-0.2 rounded-full bg-orange-600 text-white text-[10px]">{notif.unreadCount}</span>
           )}

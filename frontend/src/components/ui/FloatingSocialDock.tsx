@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ChevronUp, ChevronDown, Instagram, Facebook, Youtube, Linkedin, MessageCircle } from 'lucide-react';
 import { useCms } from '../../context/CmsContext';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface SocialItem {
   key: string;
@@ -12,6 +13,7 @@ interface SocialItem {
 
 export const FloatingSocialDock: React.FC = () => {
   const { data } = useCms();
+  const { lang } = useLanguage();
   // Start collapsed on narrow mobile screens so content is never obscured; expanded on tablet/desktop
   const [collapsed, setCollapsed] = useState(() => (typeof window !== 'undefined' ? window.innerWidth < 768 : false));
 
@@ -55,8 +57,8 @@ export const FloatingSocialDock: React.FC = () => {
         <button
           type="button"
           onClick={() => setCollapsed((c) => !c)}
-          title={collapsed ? 'Show social links' : 'Hide social links'}
-          aria-label={collapsed ? 'Expand social media dock' : 'Collapse social media dock'}
+          title={collapsed ? (lang === 'hi' ? 'सोशल लिंक दिखाएँ' : 'Show social links') : (lang === 'hi' ? 'सोशल लिंक छुपाएँ' : 'Hide social links')}
+          aria-label={collapsed ? (lang === 'hi' ? 'सोशल मीडिया पैनल खोलें' : 'Expand social media dock') : (lang === 'hi' ? 'सोशल मीडिया पैनल बंद करें' : 'Collapse social media dock')}
           aria-expanded={!collapsed}
           className="w-8.5 h-8.5 rounded-full bg-orange-50 hover:bg-orange-600 text-orange-600 hover:text-white flex items-center justify-center transition cursor-pointer"
         >

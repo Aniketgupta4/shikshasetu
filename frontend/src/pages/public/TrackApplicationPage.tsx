@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { api, getApiError } from '../../services/api';
+import { useLanguage } from '../../i18n/LanguageContext';
 import { Button, Card, Field, inputCls, StatusBadge } from '../../components/ui';
 import { formatDateTime } from '../../utils/format';
 import { Search, AlertCircle, CheckCircle2 } from 'lucide-react';
 
 export const TrackApplicationPage: React.FC = () => {
+  const { tr, lang } = useLanguage();
   const [applicationId, setApplicationId] = useState('');
   const [mobileNumber, setMobileNumber] = useState('');
   const [result, setResult] = useState<any>(null);
@@ -31,10 +33,10 @@ export const TrackApplicationPage: React.FC = () => {
       <div className="bg-gradient-to-br from-orange-50 via-white to-orange-50/70 border-b border-orange-100 py-12 px-4">
         <div className="max-w-3xl mx-auto dock-safe">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-100 text-orange-700 text-[10px] font-bold uppercase tracking-widest mb-3">
-            Application Status
+            {tr('applicationStatus')}
           </span>
-          <h1 className="text-3xl font-extrabold text-navy-900">Track Admission Application</h1>
-          <p className="text-sm text-slate-600 mt-1.5">Enter your Application ID and registered mobile number to check real-time verification status.</p>
+          <h1 className="text-3xl font-extrabold text-navy-900">{tr('admission.trackBtn')}</h1>
+          <p className="text-sm text-slate-600 mt-1.5">{lang === 'hi' ? 'आवेदन संख्या और पंजीकृत मोबाइल नंबर डालकर अपने आवेदन की ताज़ा स्थिति देखें।' : 'Enter your Application ID and registered mobile number to check real-time verification status.'}</p>
           <div className="orange-accent-bar w-24 rounded-full mt-4" />
         </div>
       </div>
@@ -43,18 +45,18 @@ export const TrackApplicationPage: React.FC = () => {
         <Card className="p-6">
           <form onSubmit={handleTrack} className="grid sm:grid-cols-12 gap-4 items-end">
             <div className="sm:col-span-5">
-              <Field label="Application ID" htmlFor="tr-id" required>
+              <Field label={lang === 'hi' ? 'आवेदन संख्या (Application ID)' : 'Application ID'} htmlFor="tr-id" required>
                 <input id="tr-id" className={inputCls} value={applicationId} onChange={(e) => setApplicationId(e.target.value)} placeholder="SS-ADM-2026-0001" required />
               </Field>
             </div>
             <div className="sm:col-span-4">
-              <Field label="Mobile Number" htmlFor="tr-mob" required>
+              <Field label={tr('phone')} htmlFor="tr-mob" required>
                 <input id="tr-mob" className={inputCls} value={mobileNumber} onChange={(e) => setMobileNumber(e.target.value)} placeholder="98XXXXXXXX" required />
               </Field>
             </div>
             <div className="sm:col-span-3">
               <Button type="submit" className="w-full" disabled={loading}>
-                <Search className="w-4 h-4" /> {loading ? 'Checking...' : 'Track'}
+                <Search className="w-4 h-4" /> {loading ? tr('loading') : tr('search')}
               </Button>
             </div>
           </form>

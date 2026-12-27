@@ -7,7 +7,7 @@ import { Button, Card, Field, inputCls } from '../../components/ui';
 import { KeyRound, CheckCircle2, ArrowLeft } from 'lucide-react';
 
 export const ForgotPasswordPage: React.FC = () => {
-  const { tr } = useLanguage();
+  const { tr, lang } = useLanguage();
   const toast = useToast();
   const [email, setEmail] = useState('');
   const [sentInfo, setSentInfo] = useState<string | null>(null);
@@ -34,12 +34,12 @@ export const ForgotPasswordPage: React.FC = () => {
           <div className="w-11 h-11 rounded-full bg-orange-50 text-orange-600 flex items-center justify-center"><KeyRound className="w-5 h-5" /></div>
           <div>
             <h1 className="text-xl font-extrabold text-navy-900">{tr('auth.forgotPassword')}</h1>
-            <p className="text-xs text-slate-500">Enter your registered school email</p>
+            <p className="text-xs text-slate-500">{lang === 'hi' ? 'अपना पंजीकृत ईमेल पता लिखें' : 'Enter your registered school email'}</p>
           </div>
         </div>
         {sentInfo ? (
           <div className="p-4 rounded-xl bg-orange-50 border border-orange-200 text-xs text-slate-800 space-y-2">
-            <p className="flex items-center gap-1.5 font-bold text-orange-700"><CheckCircle2 className="w-4 h-4" /> Request Recorded</p>
+            <p className="flex items-center gap-1.5 font-bold text-orange-700"><CheckCircle2 className="w-4 h-4" /> {lang === 'hi' ? 'अनुरोध दर्ज हो गया' : 'Request Recorded'}</p>
             <p>{sentInfo}</p>
           </div>
         ) : (
@@ -47,16 +47,17 @@ export const ForgotPasswordPage: React.FC = () => {
             <Field label={tr('auth.emailAddress')} required>
               <input type="email" className={inputCls} required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@shikshasetu.edu" />
             </Field>
-            <Button type="submit" className="w-full" disabled={loading}>{loading ? 'Sending...' : tr('auth.sendResetLink')}</Button>
+            <Button type="submit" className="w-full" disabled={loading}>{loading ? tr('loading') : tr('auth.sendResetLink')}</Button>
           </form>
         )}
-        <Link to="/login" className="inline-flex items-center gap-1.5 text-xs font-bold text-orange-600 hover:underline"><ArrowLeft className="w-3.5 h-3.5" /> Back to Sign In</Link>
+        <Link to="/login" className="inline-flex items-center gap-1.5 text-xs font-bold text-orange-600 hover:underline"><ArrowLeft className="w-3.5 h-3.5" /> {tr('back')}</Link>
       </Card>
     </div>
   );
 };
 
 export const ResetPasswordPage: React.FC = () => {
+  const { tr } = useLanguage();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const toast = useToast();
@@ -86,11 +87,11 @@ export const ResetPasswordPage: React.FC = () => {
   return (
     <div className="max-w-md mx-auto px-4 py-16">
       <Card className="p-7 space-y-5 border-t-4 border-t-orange-500">
-        <h1 className="text-xl font-extrabold text-navy-900">Set New Password</h1>
+        <h1 className="text-xl font-extrabold text-navy-900">{tr('auth.resetPassword')}</h1>
         <form onSubmit={handleSubmit} className="space-y-4">
-          <Field label="New Password (min 8 characters)" required><input type="password" minLength={8} className={inputCls} required value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
-          <Field label="Confirm New Password" required><input type="password" minLength={8} className={inputCls} required value={confirm} onChange={(e) => setConfirm(e.target.value)} /></Field>
-          <Button type="submit" className="w-full" disabled={loading}>{loading ? 'Updating...' : 'Reset Password'}</Button>
+          <Field label={tr('auth.newPassword')} required><input type="password" minLength={8} className={inputCls} required value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+          <Field label={tr('auth.confirmPassword')} required><input type="password" minLength={8} className={inputCls} required value={confirm} onChange={(e) => setConfirm(e.target.value)} /></Field>
+          <Button type="submit" className="w-full" disabled={loading}>{loading ? tr('loading') : tr('auth.resetPassword')}</Button>
         </form>
       </Card>
     </div>
