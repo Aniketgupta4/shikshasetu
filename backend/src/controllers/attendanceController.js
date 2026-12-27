@@ -103,7 +103,7 @@ export const markAttendance = asyncHandler(async (req, res) => {
     req,
     action: 'ATTENDANCE_MARKED',
     entityType: 'Attendance',
-    details: { classId, sectionId, date, summary },
+    details: { classId, sectionId, subjectId: subjectId || null, date, summary },
   });
 
   return sendSuccess(res, summary, 'Attendance submitted successfully.', 201);

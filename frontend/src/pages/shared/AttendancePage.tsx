@@ -13,9 +13,11 @@ export const AttendancePage: React.FC = () => {
 
   const [classes, setClasses] = useState<any[]>([]);
   const [sections, setSections] = useState<any[]>([]);
+  const [subjects, setSubjects] = useState<any[]>([]);
   const [sessions, setSessions] = useState<any[]>([]);
   const [selectedClass, setSelectedClass] = useState('');
   const [selectedSection, setSelectedSection] = useState('');
+  const [selectedSubject, setSelectedSubject] = useState(''); // '' = daily homeroom, else subject/period attendance
   const [selectedDate, setSelectedDate] = useState(todayISO());
   const [sessionId, setSessionId] = useState('');
 
@@ -36,8 +38,12 @@ export const AttendancePage: React.FC = () => {
         const assigns = r.data.data?.assignments || [];
         const uniqueClasses = Array.from(new Map(assigns.map((a: any) => [a.classId._id, a.classId])).values());
         const uniqueSections = Array.from(new Map(assigns.map((a: any) => [a.sectionId._id, { ...a.sectionId, classId: a.classId }])).values());
+        const uniqueSubjects = Array.from(
+          new Map(assigns.filter((a: any) => a.subjectId?._id).map((a: any) => [a.subjectId._id, a.subjectId])).values()
+        );
         setClasses(uniqueClasses as any[]);
         setSections(uniqueSections as any[]);
+        setSubjects(uniqueSubjects as any[]);
         if (uniqueClasses[0]) setSelectedClass((uniqueClasses[0] as any)._id);
         if (uniqueSections[0]) setSelectedSection((uniqueSections[0] as any)._id);
         if (assigns[0]?.sessionId?._id) setSessionId(assigns[0].sessionId._id);
@@ -47,10 +53,12 @@ export const AttendancePage: React.FC = () => {
         api.get('/academic/classes'),
         api.get('/academic/sections'),
         api.get('/academic/sessions'),
-      ]).then(([c, sec, ses]) => {
+        api.get('/academic/subjects'),
+      ]).then(([c, sec, ses, sub]) => {
         setClasses(c.data.data || []);
         setSections(sec.data.data || []);
         setSessions(ses.data.data || []);
+        setSubjects(sub.data.data || []);
         const cur = (ses.data.data || []).find((x: any) => x.isCurrent);
         if (cur) setSessionId(cur._id);
         if (c.data.data?.[0]) setSelectedClass(c.data.data[0]._id);
@@ -73,7 +81,14 @@ export const AttendancePage: React.FC = () => {
     try {
       const [stuRes, attRes] = await Promise.all([
         api.get('/students', { params: { classId: selectedClass, sectionId: selectedSection, status: 'active', limit: 100 } }),
-        api.get('/attendance', { params: { classId: selectedClass, sectionId: selectedSection, date: selectedDate } }),
+        api.get('/attendance', {
+          params: {
+            classId: selectedClass,
+            sectionId: selectedSection,
+            date: selectedDate,
+            ...(selectedSubject ? { subjectId: selectedSubject } : {}),
+          },
+        }),
       ]);
       const roster = stuRes.data.data || [];
       setStudents(roster);
@@ -89,7 +104,7 @@ export const AttendancePage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [selectedClass, selectedSection, selectedDate, toast]);
+  }, [selectedClass, selectedSection, selectedSubject, selectedDate, toast]);
 
   useEffect(() => {
     loadRosterAndExisting();
@@ -109,6 +124,7 @@ export const AttendancePage: React.FC = () => {
         classId: selectedClass,
         sectionId: selectedSection,
         sessionId,
+        subjectId: selectedSubject || null,
         date: selectedDate,
         records: students.map((s) => ({ studentId: s._id, status: marks[s._id] || 'Present' })),
       });
@@ -140,12 +156,12 @@ export const AttendancePage: React.FC = () => {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Daily Attendance Management"
-        subtitle="Mark Present, Absent, or Leave with duplicate prevention, holiday awareness & audited corrections"
+        title="Daily & Period-Wise Attendance"
+        subtitle="Switch between Daily Homeroom Attendance or Subject / Period Attendance with duplicate prevention, holiday awareness & audited corrections"
       />
 
       <Card className="p-4">
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
           <Field label="Class">
             <select className={inputCls} value={selectedClass} onChange={(e) => setSelectedClass(e.target.value)}>
               {classes.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}
@@ -155,6 +171,14 @@ export const AttendancePage: React.FC = () => {
             <select className={inputCls} value={selectedSection} onChange={(e) => setSelectedSection(e.target.value)}>
               {sections.filter((s) => (s.classId?._id || s.classId) === selectedClass).map((s) => (
                 <option key={s._id} value={s._id}>Section {s.name} ({s.stream})</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Subject / Period">
+            <select className={inputCls} value={selectedSubject} onChange={(e) => setSelectedSubject(e.target.value)}>
+              <option value="">Daily (Homeroom)</option>
+              {subjects.map((sub) => (
+                <option key={sub._id} value={sub._id}>{sub.name}</option>
               ))}
             </select>
           </Field>
@@ -180,7 +204,7 @@ export const AttendancePage: React.FC = () => {
         <Card className="overflow-hidden">
           <div className="px-5 py-3.5 bg-emerald-50 border-b border-emerald-200 flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm font-bold text-emerald-900 flex items-center gap-2">
-              <CalendarCheck className="w-4 h-4" /> Attendance Submitted for {selectedDate}
+              <CalendarCheck className="w-4 h-4" /> Attendance Submitted for {selectedDate} ({selectedSubject ? (subjects.find((x) => x._id === selectedSubject)?.name || 'Subject') : 'Daily Homeroom'})
             </span>
             <span className="text-xs text-emerald-800">
               Present: <strong>{existingRecords.filter((r) => r.status === 'Present').length}</strong> •
