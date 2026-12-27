@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { Student, StudentDocument, Attendance, Result, School, ParentProfile, User } from '../models/index.js';
 import { ApiError } from '../utils/ApiError.js';
 import { sendSuccess, getPagination, buildPaginationMeta } from '../utils/ApiResponse.js';
@@ -89,6 +90,7 @@ export const listStudents = asyncHandler(async (req, res) => {
       .populate('classId', 'name numericLevel')
       .populate('sectionId', 'name stream')
       .populate('sessionId', 'name isCurrent')
+      .populate('userId', 'email mustChangePassword isActive')
       .sort({ [sortField]: sortDir })
       .skip(skip)
       .limit(limit)
@@ -104,6 +106,7 @@ export const getStudent = asyncHandler(async (req, res) => {
     .populate('classId', 'name numericLevel streams')
     .populate('sectionId', 'name stream')
     .populate('sessionId', 'name isCurrent')
+    .populate('userId', 'email mustChangePassword isActive')
     .populate('academicHistory.classId', 'name')
     .populate('academicHistory.sectionId', 'name')
     .populate('academicHistory.sessionId', 'name')
@@ -288,4 +291,78 @@ export const downloadStudentPdf = asyncHandler(async (req, res) => {
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `attachment; filename="${student.studentId}-profile.pdf"`);
   return res.send(buffer);
+});
+
+export const issueStudentCredentials = asyncHandler(async (req, res) => {
+  const student = await Student.findOne({ _id: req.params.id, schoolId: req.schoolId });
+  if (!student) throw new ApiError(404, 'Student not found.');
+
+  const defaultEmail = `${student.studentId.toLowerCase()}@student.shikshasetu.edu`;
+  const email = String(req.body.email || defaultEmail).trim().toLowerCase();
+  if (!email.includes('@')) throw new ApiError(400, 'Please enter a valid login email address.');
+
+  const rawTempPassword =
+    req.body.temporaryPassword && String(req.body.temporaryPassword).trim().length >= 8
+      ? String(req.body.temporaryPassword).trim()
+      : `Stu@${crypto.randomBytes(3).toString('hex').toUpperCase()}9`;
+
+  const passwordHash = await User.hashPassword(rawTempPassword);
+  const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000); // 72 hours validity
+
+  let loginUser = student.userId ? await User.findById(student.userId) : null;
+
+  if (loginUser) {
+    // Check email collision with another user
+    const clash = await User.findOne({ schoolId: req.schoolId, email, _id: { $ne: loginUser._id } }).lean();
+    if (clash) throw new ApiError(409, 'This email is already used by another account.');
+    loginUser.email = email;
+    loginUser.passwordHash = passwordHash;
+    loginUser.mustChangePassword = true;
+    loginUser.tempPasswordExpiresAt = expiresAt;
+    loginUser.isActive = true;
+    await loginUser.save();
+  } else {
+    const clash = await User.findOne({ schoolId: req.schoolId, email }).lean();
+    if (clash) throw new ApiError(409, 'This email is already used by another account.');
+    loginUser = await User.create({
+      schoolId: req.schoolId,
+      name: student.fullName,
+      email,
+      phone: student.guardianPhone || '',
+      passwordHash,
+      role: 'student',
+      mustChangePassword: true,
+      tempPasswordExpiresAt: expiresAt,
+      isActive: true,
+    });
+    student.userId = loginUser._id;
+    student.timeline.push({
+      action: 'Student Login Issued',
+      note: `Portal login created by ${req.user.name} (${email})`,
+      actorId: req.user._id,
+    });
+    await student.save();
+  }
+
+  await logAudit({
+    req,
+    action: 'STUDENT_CREDENTIALS_ISSUED',
+    entityType: 'Student',
+    entityId: student._id,
+    details: { studentId: student.studentId, email, reset: Boolean(req.body.email) },
+  });
+
+  // Returned ONCE so Headmaster can hand credentials to student/parent; never stored in plaintext!
+  return sendSuccess(
+    res,
+    {
+      email,
+      temporaryPassword: rawTempPassword,
+      mustChangePassword: true,
+      expiresAt,
+      note: 'Share these credentials securely. The student must change this temporary password on first login.',
+    },
+    'Student login credentials generated successfully.',
+    201
+  );
 });

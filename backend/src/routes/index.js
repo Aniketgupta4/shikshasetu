@@ -128,6 +128,7 @@ router.patch('/admissions/:id/status', authenticate, authorize('super_admin'), v
 router.post('/admissions/:id/enroll', authenticate, authorize('super_admin'), admCtrl.enrollAdmission);
 router.get('/admissions/:id/receipt-pdf', authenticate, authorize('super_admin', 'teacher', 'parent'), phase1Ctrl.downloadAdmissionReceiptPdf);
 router.get('/students/:id/id-card-pdf', authenticate, authorize('super_admin', 'teacher', 'parent', 'student'), phase1Ctrl.downloadStudentIdCardPdf);
+router.post('/students/:id/credentials', authenticate, authorize('super_admin'), studentCtrl.issueStudentCredentials);
 
 // Phase 1: WhatsApp Click-to-Send Templates & Logs
 router.get('/whatsapp/templates', authenticate, authorize('super_admin', 'teacher'), phase1Ctrl.listWhatsAppTemplates);

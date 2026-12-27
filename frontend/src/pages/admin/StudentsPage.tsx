@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { Plus, Search, Download, Eye, FileDown } from 'lucide-react';
+import { Plus, Search, Download, Eye, FileDown, KeyRound, Copy } from 'lucide-react';
 import { api, getApiError } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/ui/Toast';
@@ -35,6 +35,40 @@ export const StudentsPage: React.FC = () => {
   const [createOpen, setCreateOpen] = useState(false);
   const [detail, setDetail] = useState<any | null>(null);
   const [previewDoc, setPreviewDoc] = useState<any | null>(null);
+  const [credModalStudent, setCredModalStudent] = useState<any | null>(null);
+  const [credEmail, setCredEmail] = useState('');
+  const [credPassword, setCredPassword] = useState('');
+  const [credResult, setCredResult] = useState<{ email: string; temporaryPassword: string } | null>(null);
+  const [credSaving, setCredSaving] = useState(false);
+
+  const openCredModal = (stu: any) => {
+    setCredModalStudent(stu);
+    setCredEmail(stu.userId?.email || `${stu.studentId.toLowerCase()}@student.shikshasetu.edu`);
+    setCredPassword('');
+    setCredResult(null);
+  };
+
+  const handleIssueCredentials = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!credModalStudent) return;
+    setCredSaving(true);
+    try {
+      const { data } = await api.post(`/students/${credModalStudent._id}/credentials`, {
+        email: credEmail,
+        temporaryPassword: credPassword || undefined,
+      });
+      setCredResult({ email: data.data.email, temporaryPassword: data.data.temporaryPassword });
+      toast.success('Student login ready! Student must change password on first login.');
+      if (detail?.student?._id === credModalStudent._id) {
+        openProfile(credModalStudent._id);
+      }
+      load();
+    } catch (err) {
+      toast.error(getApiError(err));
+    } finally {
+      setCredSaving(false);
+    }
+  };
 
   const [form, setForm] = useState({
     fullName: '', dateOfBirth: '', gender: 'Male', fatherName: '', motherName: '',
@@ -286,6 +320,11 @@ export const StudentsPage: React.FC = () => {
                 <Button size="sm" variant="outline" onClick={() => downloadProtectedFile(`/students/${detail.student._id}/id-card-pdf`, `${detail.student.studentId}-id-card.pdf`)}>
                   <FileDown className="w-3.5 h-3.5" /> ID Card (QR)
                 </Button>
+                {isAdmin && (
+                  <Button size="sm" variant="secondary" onClick={() => openCredModal(detail.student)}>
+                    <KeyRound className="w-3.5 h-3.5" /> {detail.student.userId?.email ? 'Reset Login' : 'Create Login'}
+                  </Button>
+                )}
                 {detail.student.guardianPhone && (
                   <WhatsAppButton
                     eventKey="student_enrolled"
@@ -386,6 +425,60 @@ export const StudentsPage: React.FC = () => {
       </Modal>
 
       <DocumentPreviewModal doc={previewDoc} onClose={() => setPreviewDoc(null)} />
+
+      {/* Super Admin: Create / Reset Student Portal Login (forced 1-time password change!) */}
+      <Modal
+        open={Boolean(credModalStudent)}
+        onClose={() => setCredModalStudent(null)}
+        title={credModalStudent ? `Student Login — ${credModalStudent.fullName}` : 'Student Login'}
+        maxWidthClass="max-w-md"
+      >
+        {credResult ? (
+          <div className="space-y-4">
+            <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-4 space-y-2 text-sm">
+              <p className="font-bold text-emerald-800">Credentials Ready (shown once!)</p>
+              <p className="text-xs text-slate-700">
+                <strong>Login Email:</strong> <span className="font-mono">{credResult.email}</span>
+              </p>
+              <p className="text-xs text-slate-700">
+                <strong>Temporary Password:</strong> <span className="font-mono font-bold text-orange-700">{credResult.temporaryPassword}</span>
+              </p>
+              <p className="text-[11px] text-amber-800 pt-1">
+                First login par student ko apna naya password banana compulsory hoga (valid 72 hours).
+              </p>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  navigator.clipboard?.writeText(`Email: ${credResult.email}\nTemporary Password: ${credResult.temporaryPassword}`);
+                  toast.success('Copied!');
+                }}
+              >
+                <Copy className="w-3.5 h-3.5" /> Copy Details
+              </Button>
+              <Button size="sm" onClick={() => setCredModalStudent(null)}>Done</Button>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={handleIssueCredentials} className="space-y-4">
+            <p className="text-xs text-slate-600">
+              Headmaster sets or resets the student&apos;s login ID &amp; temporary password. The student is forced to change it once on first login.
+            </p>
+            <Field label="Student Login Email (ID)" required>
+              <input type="email" className={inputCls} required value={credEmail} onChange={(e) => setCredEmail(e.target.value)} />
+            </Field>
+            <Field label="Temporary Password (optional)" hint="Leave blank to auto-generate a strong password">
+              <input type="text" minLength={8} className={inputCls} value={credPassword} onChange={(e) => setCredPassword(e.target.value)} placeholder="Auto-generate if blank" />
+            </Field>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setCredModalStudent(null)}>Cancel</Button>
+              <Button type="submit" disabled={credSaving}>{credSaving ? 'Generating...' : 'Generate / Reset Login'}</Button>
+            </div>
+          </form>
+        )}
+      </Modal>
     </div>
   );
 };
