@@ -61,6 +61,7 @@ const admissionApplicationSchema = new mongoose.Schema(
     reviewedAt: { type: Date },
     enrolledStudentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Student', default: null },
     assignedSectionId: { type: mongoose.Schema.Types.ObjectId, ref: 'Section', default: null },
+    trackingToken: { type: String, default: null, index: true, sparse: true },
     history: { type: [admissionHistorySchema], default: [] },
   },
   { timestamps: true }

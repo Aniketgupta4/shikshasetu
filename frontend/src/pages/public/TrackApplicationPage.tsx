@@ -1,12 +1,26 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api, getApiError } from '../../services/api';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { Button, Card, Field, inputCls, StatusBadge } from '../../components/ui';
 import { formatDateTime } from '../../utils/format';
-import { Search, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Search, AlertCircle, CheckCircle2, QrCode } from 'lucide-react';
 
 export const TrackApplicationPage: React.FC = () => {
   const { tr, lang } = useLanguage();
+  const [params] = useSearchParams();
+  const [qrResult, setQrResult] = useState<any>(null);
+  const [qrType, setQrType] = useState<'admission' | 'student' | null>(null);
+
+  useEffect(() => {
+    const token = params.get('token');
+    const studentToken = params.get('studentToken');
+    if (token) {
+      api.get(`/public/admissions/verify/${token}`).then((r) => { setQrType('admission'); setQrResult(r.data.data); }).catch(() => {});
+    } else if (studentToken) {
+      api.get(`/public/students/verify/${studentToken}`).then((r) => { setQrType('student'); setQrResult(r.data.data); }).catch(() => {});
+    }
+  }, [params]);
   const [applicationId, setApplicationId] = useState('');
   const [mobileNumber, setMobileNumber] = useState('');
   const [result, setResult] = useState<any>(null);
@@ -42,6 +56,31 @@ export const TrackApplicationPage: React.FC = () => {
       </div>
 
       <div className="max-w-3xl mx-auto px-4 py-10 space-y-6 dock-safe">
+        {qrResult && (
+          <Card className="p-6 border-2 border-emerald-200 bg-emerald-50/40 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-700 uppercase">
+                <QrCode className="w-4 h-4" /> {lang === 'hi' ? 'QR सत्यापित स्थिति' : 'QR Verified Status'}
+              </span>
+              <StatusBadge status={qrResult.status} />
+            </div>
+            {qrType === 'admission' ? (
+              <div className="text-sm space-y-1">
+                <p className="font-extrabold text-navy-900 text-lg">{qrResult.studentName}</p>
+                <p className="text-slate-600">{qrResult.applicationId} • {qrResult.className} • {lang === 'hi' ? 'सत्र' : 'Session'} {qrResult.sessionName}</p>
+                {qrResult.correctionPending && (
+                  <p className="text-xs font-bold text-amber-700 mt-1">{lang === 'hi' ? 'विद्यालय द्वारा दस्तावेज़ सुधार मांगा गया है।' : 'Document correction requested — log in to update.'}</p>
+                )}
+              </div>
+            ) : (
+              <div className="text-sm space-y-1">
+                <p className="font-extrabold text-navy-900 text-lg">{qrResult.fullName}</p>
+                <p className="text-slate-600">{qrResult.className} • {lang === 'hi' ? 'सत्र' : 'Session'} {qrResult.sessionName}</p>
+                <p className="text-xs font-bold text-emerald-700">{lang === 'hi' ? 'सत्यापित विद्यालय विद्यार्थी' : 'Verified Enrolled Student'}</p>
+              </div>
+            )}
+          </Card>
+        )}
         <Card className="p-6">
           <form onSubmit={handleTrack} className="grid sm:grid-cols-12 gap-4 items-end">
             <div className="sm:col-span-5">

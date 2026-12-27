@@ -124,10 +124,23 @@ export const OnlineAdmissionPage: React.FC<{ embedded?: boolean }> = ({ embedded
             </p>
           </div>
           <div className="flex flex-wrap justify-center gap-3 pt-4">
+            {submittedApp.trackingToken && (
+              <a
+                href={`${(import.meta.env.VITE_API_URL || 'http://localhost:5000/api')}/public/admissions/receipt/${submittedApp.trackingToken}/pdf`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-bold"
+              >
+                {lang === 'hi' ? 'रसीद PDF डाउनलोड करें (QR सहित)' : 'Download Acknowledgement PDF (QR)'}
+              </a>
+            )}
+            <Button variant="outline" onClick={() => window.print()}>
+              {lang === 'hi' ? 'प्रिंट करें' : 'Print'}
+            </Button>
             <Link to={user?.role === 'parent' ? '/parent/applications' : '/track-application'}>
-              <Button>{tr('admission.trackBtn')}</Button>
+              <Button variant="secondary">{tr('admission.trackBtn')}</Button>
             </Link>
-            <Button variant="outline" onClick={() => { setSubmittedApp(null); setStep(1); setFiles({}); }}>
+            <Button variant="ghost" onClick={() => { setSubmittedApp(null); setStep(1); setFiles({}); }}>
               {lang === 'hi' ? 'नया आवेदन भरें' : 'Submit Another Application'}
             </Button>
           </div>

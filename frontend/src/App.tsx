@@ -82,6 +82,13 @@ import {
   CmsNavigationPage,
 } from './pages/admin/cms/CmsCollections';
 import { CmsPopupsPage, CmsSocialMediaPage } from './pages/admin/cms/CmsPopupsAndSocialPages';
+import { CmsAlumniPage } from './pages/admin/cms/CmsAlumniPage';
+import { WhatsAppSettingsPage } from './pages/admin/WhatsAppSettingsPage';
+import { WelfarePage } from './pages/admin/WelfarePage';
+import { AlumniPage } from './pages/public/AlumniPage';
+import { TimetablePage } from './pages/shared/TimetablePage';
+import { StudyMaterialsPage } from './pages/shared/StudyMaterialsPage';
+import { LeaveApplicationsPage } from './pages/shared/LeaveApplicationsPage';
 
 // Shared Modules
 import { AttendancePage } from './pages/shared/AttendancePage';
@@ -139,6 +146,7 @@ const adminNav: NavItem[] = [
       { to: '/admin/notices', label: 'Notice Board Management' },
       { to: '/admin/cms/popups', label: 'Popup Notifications' },
       { to: '/admin/cms/achievements', label: 'Achievements' },
+      { to: '/admin/cms/alumni', label: 'Alumni & Toppers' },
       { to: '/admin/cms/contact', label: 'Contact Settings' },
       { to: '/admin/cms/social', label: 'Social Media Settings' },
       { to: '/admin/cms/navigation', label: 'Navigation Menu' },
@@ -150,6 +158,11 @@ const adminNav: NavItem[] = [
   { to: '/admin/students', label: 'Student Management', icon: <Users className="w-4 h-4" /> },
   { to: '/admin/teachers', label: 'Teacher Management', icon: <GraduationCap className="w-4 h-4" /> },
   { to: '/admin/classes', label: 'Classes & Sections', icon: <Building2 className="w-4 h-4" /> },
+  { to: '/admin/timetable', label: 'Timetable', icon: <Calendar className="w-4 h-4" /> },
+  { to: '/admin/study-materials', label: 'Homework & Materials', icon: <BookOpenCheck className="w-4 h-4" /> },
+  { to: '/admin/leaves', label: 'Leave Applications', icon: <FileCheck2 className="w-4 h-4" /> },
+  { to: '/admin/welfare', label: 'Welfare & Distribution', icon: <Award className="w-4 h-4" /> },
+  { to: '/admin/whatsapp-templates', label: 'WhatsApp Templates', icon: <ClipboardList className="w-4 h-4" /> },
   { to: '/admin/attendance', label: 'Attendance', icon: <CalendarCheck className="w-4 h-4" /> },
   { to: '/admin/attendance-analytics', label: 'Attendance Analytics', icon: <BarChart3 className="w-4 h-4" /> },
   { to: '/admin/exams', label: 'Examinations', icon: <BookOpenCheck className="w-4 h-4" /> },
@@ -165,6 +178,9 @@ const adminNav: NavItem[] = [
 const teacherNav: NavItem[] = [
   { to: '/teacher', label: 'Overview', icon: <LayoutDashboard className="w-4 h-4" />, end: true },
   { to: '/teacher/classes', label: 'My Classes', icon: <Building2 className="w-4 h-4" /> },
+  { to: '/teacher/timetable', label: 'Timetable', icon: <Calendar className="w-4 h-4" /> },
+  { to: '/teacher/study-materials', label: 'Homework & Materials', icon: <BookOpenCheck className="w-4 h-4" /> },
+  { to: '/teacher/leaves', label: 'Leave Applications', icon: <FileCheck2 className="w-4 h-4" /> },
   { to: '/teacher/students', label: 'My Students', icon: <Users className="w-4 h-4" /> },
   { to: '/teacher/attendance', label: 'Attendance', icon: <CalendarCheck className="w-4 h-4" /> },
   { to: '/teacher/attendance-analytics', label: 'Attendance Analytics', icon: <BarChart3 className="w-4 h-4" /> },
@@ -183,6 +199,9 @@ const parentNav: NavItem[] = [
   { to: '/parent/applications', label: 'My Applications', icon: <ClipboardList className="w-4 h-4" /> },
   { to: '/parent/track', label: 'Application Tracking', icon: <Search className="w-4 h-4" /> },
   { to: '/parent/child-profile', label: "My Child's Profile", icon: <Users className="w-4 h-4" /> },
+  { to: '/parent/timetable', label: 'Timetable', icon: <Calendar className="w-4 h-4" /> },
+  { to: '/parent/study-materials', label: 'Homework & Materials', icon: <BookOpenCheck className="w-4 h-4" /> },
+  { to: '/parent/leaves', label: 'Leave Applications', icon: <FileCheck2 className="w-4 h-4" /> },
   { to: '/parent/attendance', label: 'Attendance', icon: <CalendarCheck className="w-4 h-4" /> },
   { to: '/parent/online-exams', label: 'Online Examinations', icon: <ClipboardEdit className="w-4 h-4" /> },
   { to: '/parent/results', label: 'Results & Report Cards', icon: <Award className="w-4 h-4" /> },
@@ -193,6 +212,9 @@ const parentNav: NavItem[] = [
 const studentNav: NavItem[] = [
   { to: '/student', label: 'Overview', icon: <LayoutDashboard className="w-4 h-4" />, end: true },
   { to: '/student/profile', label: 'My Profile', icon: <UserCircle className="w-4 h-4" /> },
+  { to: '/student/timetable', label: 'Timetable', icon: <Calendar className="w-4 h-4" /> },
+  { to: '/student/study-materials', label: 'Homework & Materials', icon: <BookOpenCheck className="w-4 h-4" /> },
+  { to: '/student/leaves', label: 'Leave Applications', icon: <FileCheck2 className="w-4 h-4" /> },
   { to: '/student/attendance', label: 'Attendance', icon: <CalendarCheck className="w-4 h-4" /> },
   { to: '/student/online-exams', label: 'Online Examinations', icon: <ClipboardEdit className="w-4 h-4" /> },
   { to: '/student/results', label: 'Results & Report Cards', icon: <Award className="w-4 h-4" /> },
@@ -216,6 +238,7 @@ export default function App() {
                   <Route path="/faculty" element={<FacultyPage />} />
                   <Route path="/classes-facilities" element={<ClassesFacilitiesPage />} />
                   <Route path="/gallery" element={<GalleryPage />} />
+                  <Route path="/alumni" element={<AlumniPage />} />
                   <Route path="/admission-guidelines" element={<AdmissionGuidelinesPage />} />
                   <Route path="/online-admission" element={<OnlineAdmissionPage />} />
                   <Route path="/track-application" element={<TrackApplicationPage />} />
@@ -247,6 +270,7 @@ export default function App() {
                   <Route path="cms/facilities" element={<CmsFacilitiesPage />} />
                   <Route path="cms/gallery" element={<CmsGalleryPage />} />
                   <Route path="cms/achievements" element={<CmsAchievementsPage />} />
+                  <Route path="cms/alumni" element={<CmsAlumniPage />} />
                   <Route path="cms/contact" element={<CmsContactSettingsPage />} />
                   <Route path="cms/popups" element={<CmsPopupsPage />} />
                   <Route path="cms/social" element={<CmsSocialMediaPage />} />
@@ -259,6 +283,11 @@ export default function App() {
                   <Route path="admissions" element={<AdmissionsPage />} />
                   <Route path="admissions/:id" element={<AdmissionsPage />} />
                   <Route path="classes" element={<ClassesSectionsPage />} />
+                  <Route path="timetable" element={<TimetablePage />} />
+                  <Route path="study-materials" element={<StudyMaterialsPage />} />
+                  <Route path="leaves" element={<LeaveApplicationsPage />} />
+                  <Route path="welfare" element={<WelfarePage />} />
+                  <Route path="whatsapp-templates" element={<WhatsAppSettingsPage />} />
                   <Route path="attendance" element={<AttendancePage />} />
                   <Route path="attendance-analytics" element={<AttendanceAnalyticsPage />} />
                   <Route path="exams" element={<ExamsResultsPage initialTab="exams" />} />
@@ -283,6 +312,9 @@ export default function App() {
                 >
                   <Route index element={<TeacherOverview />} />
                   <Route path="classes" element={<TeacherMyClassesPage />} />
+                  <Route path="timetable" element={<TimetablePage />} />
+                  <Route path="study-materials" element={<StudyMaterialsPage />} />
+                  <Route path="leaves" element={<LeaveApplicationsPage />} />
                   <Route path="students" element={<StudentsPage />} />
                   <Route path="attendance" element={<AttendancePage />} />
                   <Route path="attendance-analytics" element={<AttendanceAnalyticsPage />} />
@@ -309,6 +341,9 @@ export default function App() {
                   <Route path="applications" element={<ParentApplicationsPage />} />
                   <Route path="track" element={<TrackApplicationPage />} />
                   <Route path="child-profile" element={<FamilyChildProfilePage />} />
+                  <Route path="timetable" element={<TimetablePage />} />
+                  <Route path="study-materials" element={<StudyMaterialsPage />} />
+                  <Route path="leaves" element={<LeaveApplicationsPage />} />
                   <Route path="attendance" element={<FamilyAttendancePage />} />
                   <Route path="online-exams" element={<OnlineExamsPage />} />
                   <Route path="results" element={<FamilyResultsPage />} />
@@ -327,6 +362,9 @@ export default function App() {
                 >
                   <Route index element={<StudentOverview />} />
                   <Route path="profile" element={<FamilyChildProfilePage />} />
+                  <Route path="timetable" element={<TimetablePage />} />
+                  <Route path="study-materials" element={<StudyMaterialsPage />} />
+                  <Route path="leaves" element={<LeaveApplicationsPage />} />
                   <Route path="attendance" element={<FamilyAttendancePage />} />
                   <Route path="online-exams" element={<OnlineExamsPage />} />
                   <Route path="results" element={<FamilyResultsPage />} />

@@ -37,6 +37,10 @@ import * as cmsCtrl from '../controllers/cmsController.js';
 import * as admSessionCtrl from '../controllers/admissionSessionController.js';
 import * as popupCtrl from '../controllers/popupController.js';
 import * as onlineTestCtrl from '../controllers/onlineTestController.js';
+import * as phase1Ctrl from '../controllers/phase1Controller.js';
+import * as phase2Ctrl from '../controllers/phase2Controller.js';
+import * as welfareCtrl from '../controllers/welfareController.js';
+import * as alumniCtrl from '../controllers/alumniController.js';
 import { uploadCmsMedia } from '../config/cmsStorage.js';
 
 const router = Router();
@@ -52,6 +56,10 @@ router.get('/public/faculty', pubCtrl.getPublicFaculty);
 router.get('/public/notices', pubCtrl.getPublicNotices);
 router.get('/public/events', pubCtrl.getPublicEvents);
 router.get('/public/admissions/track', admissionPublicLimiter, pubCtrl.trackPublicApplication);
+router.get('/public/admissions/verify/:token', admissionPublicLimiter, phase1Ctrl.verifyAdmissionByToken);
+router.get('/public/admissions/receipt/:token/pdf', admissionPublicLimiter, phase1Ctrl.downloadPublicAdmissionReceiptPdf);
+router.get('/public/students/verify/:token', admissionPublicLimiter, phase1Ctrl.verifyStudentByToken);
+router.get('/public/alumni', alumniCtrl.getPublicAlumni);
 router.get('/public/admission-window', admSessionCtrl.getPublicAdmissionWindow);
 router.post('/public/admission-alerts', admissionPublicLimiter, admSessionCtrl.subscribeAdmissionAlert);
 router.post('/public/contact', admissionPublicLimiter, pubCtrl.submitContactInquiry);
@@ -118,6 +126,50 @@ router.get('/admissions/:id', authenticate, authorize('super_admin', 'teacher', 
 router.put('/admissions/:id', authenticate, authorize('parent', 'super_admin'), admCtrl.updateAdmissionByParent);
 router.patch('/admissions/:id/status', authenticate, authorize('super_admin'), validate(admissionStatusSchema), admCtrl.updateAdmissionStatus);
 router.post('/admissions/:id/enroll', authenticate, authorize('super_admin'), admCtrl.enrollAdmission);
+router.get('/admissions/:id/receipt-pdf', authenticate, authorize('super_admin', 'teacher', 'parent'), phase1Ctrl.downloadAdmissionReceiptPdf);
+router.get('/students/:id/id-card-pdf', authenticate, authorize('super_admin', 'teacher', 'parent', 'student'), phase1Ctrl.downloadStudentIdCardPdf);
+
+// Phase 1: WhatsApp Click-to-Send Templates & Logs
+router.get('/whatsapp/templates', authenticate, authorize('super_admin', 'teacher'), phase1Ctrl.listWhatsAppTemplates);
+router.put('/whatsapp/templates/:eventKey', authenticate, authorize('super_admin'), phase1Ctrl.updateWhatsAppTemplate);
+router.post('/whatsapp/build-link', authenticate, authorize('super_admin', 'teacher'), phase1Ctrl.buildWhatsAppLink);
+router.patch('/whatsapp/logs/:id/opened', authenticate, authorize('super_admin', 'teacher'), phase1Ctrl.markWhatsAppOpened);
+router.get('/whatsapp/logs', authenticate, authorize('super_admin'), phase1Ctrl.listWhatsAppLogs);
+
+// Phase 2: Timetable Management
+router.get('/timetables', authenticate, phase2Ctrl.getTimetables);
+router.post('/timetables', authenticate, authorize('super_admin'), phase2Ctrl.upsertTimetable);
+router.get('/timetables/:id/pdf', authenticate, phase2Ctrl.downloadTimetablePdf);
+
+// Phase 2: Homework & Study Material Library
+router.get('/study-materials', authenticate, phase2Ctrl.listStudyMaterials);
+router.post('/study-materials', authenticate, authorize('super_admin', 'teacher'), uploadSingle, phase2Ctrl.createStudyMaterial);
+router.delete('/study-materials/:id', authenticate, authorize('super_admin', 'teacher'), phase2Ctrl.deleteStudyMaterial);
+router.post('/study-materials/:id/submit', authenticate, authorize('student'), uploadSingle, phase2Ctrl.submitAssignment);
+router.get('/study-materials/:id/submissions', authenticate, authorize('super_admin', 'teacher'), phase2Ctrl.listSubmissionsForMaterial);
+router.patch('/study-materials/submissions/:subId/grade', authenticate, authorize('super_admin', 'teacher'), phase2Ctrl.gradeSubmission);
+
+// Phase 2: Leave Applications (with Attendance Auto-Sync)
+router.get('/leaves', authenticate, phase2Ctrl.listLeaves);
+router.post('/leaves', authenticate, authorize('parent', 'student', 'teacher'), phase2Ctrl.createLeave);
+router.patch('/leaves/:id/decision', authenticate, authorize('super_admin', 'teacher', 'parent', 'student'), phase2Ctrl.decideLeave);
+
+// Phase 3: Government School Welfare & Distribution Management
+router.get('/welfare', authenticate, authorize('super_admin', 'teacher'), welfareCtrl.getWelfareOverview);
+router.post('/welfare/scholarships', authenticate, authorize('super_admin'), welfareCtrl.createScholarship);
+router.put('/welfare/scholarships/:id', authenticate, authorize('super_admin'), welfareCtrl.updateScholarship);
+router.delete('/welfare/scholarships/:id', authenticate, authorize('super_admin'), welfareCtrl.deleteScholarship);
+router.post('/welfare/textbooks', authenticate, authorize('super_admin'), welfareCtrl.createTextbookStock);
+router.post('/welfare/textbooks/:id/distribute', authenticate, authorize('super_admin'), welfareCtrl.distributeTextbook);
+router.post('/welfare/uniforms', authenticate, authorize('super_admin'), welfareCtrl.createUniformStock);
+router.post('/welfare/uniforms/:id/distribute', authenticate, authorize('super_admin'), welfareCtrl.distributeUniform);
+router.post('/welfare/midday-meals', authenticate, authorize('super_admin'), welfareCtrl.upsertMidDayMeal);
+
+// Phase 4: Alumni & Toppers Showcase (Admin CMS)
+router.get('/cms/alumni', authenticate, authorize('super_admin'), alumniCtrl.listAdminAlumni);
+router.post('/cms/alumni', authenticate, authorize('super_admin'), alumniCtrl.createAlumni);
+router.put('/cms/alumni/:id', authenticate, authorize('super_admin'), alumniCtrl.updateAlumni);
+router.delete('/cms/alumni/:id', authenticate, authorize('super_admin'), alumniCtrl.deleteAlumni);
 
 // Seasonal Admission Session Management (Headmaster)
 router.get('/admission-sessions', authenticate, authorize('super_admin'), admSessionCtrl.listAdmissionSessions);

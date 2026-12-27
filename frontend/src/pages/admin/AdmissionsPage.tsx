@@ -15,6 +15,7 @@ import {
   Pagination,
 } from '../../components/ui';
 import { DocumentPreviewModal } from '../../components/ui/DocumentPreviewModal';
+import { WhatsAppButton } from '../../components/ui/WhatsAppButton';
 import { formatDate, formatDateTime, downloadProtectedFile } from '../../utils/format';
 
 export const AdmissionsPage: React.FC = () => {
@@ -267,7 +268,38 @@ export const AdmissionsPage: React.FC = () => {
                   {detail.application.requestedClassId?.name} ({detail.application.stream}) • Session {detail.application.sessionId?.name}
                 </p>
               </div>
-              <StatusBadge status={detail.application.status} />
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusBadge status={detail.application.status} />
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => downloadProtectedFile(`/admissions/${detail.application._id}/receipt-pdf`, `Acknowledgement-${detail.application.applicationId}.pdf`)}
+                >
+                  <Download className="w-3.5 h-3.5" /> Receipt PDF (QR)
+                </Button>
+                {detail.application.mobileNumber && (
+                  <WhatsAppButton
+                    eventKey={
+                      detail.application.status === 'Approved'
+                        ? 'admission_approved'
+                        : detail.application.status === 'Correction Requested'
+                        ? 'admission_correction'
+                        : 'admission_submitted'
+                    }
+                    recipientPhone={detail.application.mobileNumber}
+                    recipientName={detail.application.fatherName || detail.application.studentName}
+                    entityType="AdmissionApplication"
+                    entityId={detail.application._id}
+                    variables={{
+                      parentName: detail.application.fatherName || '',
+                      studentName: detail.application.studentName,
+                      className: detail.application.requestedClassId?.name || '',
+                      applicationId: detail.application.applicationId,
+                      remarks: detail.application.correctionMessage || detail.application.remarks || '',
+                    }}
+                  />
+                )}
+              </div>
             </div>
 
             <div className="grid sm:grid-cols-3 gap-3 text-xs bg-slate-50 p-4 rounded-xl border border-slate-200">

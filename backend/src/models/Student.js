@@ -63,6 +63,7 @@ const studentSchema = new mongoose.Schema(
       default: [],
     },
     verified: { type: Boolean, default: false },
+    verificationToken: { type: String, default: null, index: true, sparse: true },
   },
   { timestamps: true }
 );

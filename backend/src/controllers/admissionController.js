@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import {
   AdmissionApplication,
   StudentDocument,
@@ -76,6 +77,7 @@ export const createAdmission = asyncHandler(async (req, res) => {
     parentUserId: req.user?.role === 'parent' ? req.user._id : null,
     dateOfBirth: dob,
     stream: req.body.stream || (requestedClass.numericLevel >= 11 ? 'Science' : 'General'),
+    trackingToken: crypto.randomBytes(16).toString('hex'),
     status,
     submittedAt: status === 'Submitted' ? new Date() : null,
     history: [
@@ -332,6 +334,7 @@ export const enrollAdmission = asyncHandler(async (req, res) => {
     previousSchool: app.previousSchool,
     previousClass: app.previousClass,
     verified: true,
+    verificationToken: crypto.randomBytes(16).toString('hex'),
     academicHistory: [
       {
         sessionId: app.sessionId,

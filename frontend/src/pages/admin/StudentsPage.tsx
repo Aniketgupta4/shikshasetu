@@ -16,6 +16,7 @@ import {
   Pagination,
 } from '../../components/ui';
 import { DocumentPreviewModal } from '../../components/ui/DocumentPreviewModal';
+import { WhatsAppButton } from '../../components/ui/WhatsAppButton';
 import { formatDate, formatDateTime, downloadProtectedFile } from '../../utils/format';
 
 export const StudentsPage: React.FC = () => {
@@ -277,11 +278,30 @@ export const StudentsPage: React.FC = () => {
                   {detail.student.classId?.name} - Section {detail.student.sectionId?.name} ({detail.student.stream}) • Session {detail.student.sessionId?.name}
                 </p>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <StatusBadge status={detail.student.status} />
                 <Button size="sm" onClick={() => downloadProtectedFile(`/students/${detail.student._id}/pdf`, `${detail.student.studentId}-profile.pdf`)}>
                   <FileDown className="w-3.5 h-3.5" /> Profile PDF
                 </Button>
+                <Button size="sm" variant="outline" onClick={() => downloadProtectedFile(`/students/${detail.student._id}/id-card-pdf`, `${detail.student.studentId}-id-card.pdf`)}>
+                  <FileDown className="w-3.5 h-3.5" /> ID Card (QR)
+                </Button>
+                {detail.student.guardianPhone && (
+                  <WhatsAppButton
+                    eventKey="student_enrolled"
+                    recipientPhone={detail.student.guardianPhone}
+                    recipientName={detail.student.fatherName || detail.student.fullName}
+                    entityType="Student"
+                    entityId={detail.student._id}
+                    variables={{
+                      studentName: detail.student.fullName,
+                      className: detail.student.classId?.name || '',
+                      sectionName: detail.student.sectionId?.name || '',
+                      studentId: detail.student.studentId,
+                      admissionNumber: detail.student.admissionNumber,
+                    }}
+                  />
+                )}
               </div>
             </div>
 
