@@ -505,77 +505,183 @@ export const HomePage: React.FC = () => {
       {/* ===================================================
           7. UPCOMING ONLINE EXAMINATIONS & DECLARED RESULTS (NO PRIVATE MARKS!)
           =================================================== */}
-      <section className="max-w-7xl mx-auto px-4 py-14 grid grid-cols-1 lg:grid-cols-12 gap-8 dock-safe">
-        <div className="lg:col-span-7 space-y-4">
-          <div className="flex flex-wrap items-end justify-between gap-2">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-widest text-orange-600">{lang === 'hi' ? 'ऑनलाइन परीक्षा पोर्टल' : 'Examination Schedule'}</p>
-              <h2 className="text-2xl font-extrabold text-navy-900">{tr('upcomingExams')}</h2>
-              <p className="text-xs text-slate-500 mt-0.5">{tr('upcomingExamsSub')}</p>
-            </div>
-            <Link to="/login" className="text-xs font-bold text-orange-600 hover:underline">{tr('studentLogin')} →</Link>
-          </div>
-          {upcomingExams.length === 0 ? (
-            <div className="bg-orange-50/40 border border-dashed border-orange-200 rounded-2xl p-8 text-center text-sm text-slate-500">
-              {tr('noUpcomingExams')}
-            </div>
-          ) : (
-            <div className="grid sm:grid-cols-2 gap-4">
-              {upcomingExams.slice(0, 4).map((ex: any) => (
-                <div key={ex._id} className="bg-white rounded-2xl border border-slate-200 p-5 hover:border-orange-300 hover:shadow-md transition flex flex-col justify-between gap-3 border-t-4 border-t-orange-500">
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200">
-                        {ex.className} • {ex.subjectName}
-                      </span>
-                      <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${ex.status === 'Available' ? 'bg-emerald-50 text-emerald-700' : ex.status === 'Completed' ? 'bg-slate-100 text-slate-600' : 'bg-amber-50 text-amber-700'}`}>
-                        {tr(`status${ex.status}`, ex.status)}
-                      </span>
-                    </div>
-                    <h3 className="font-extrabold text-navy-900 text-sm leading-snug">
-                      {lang === 'hi' && ex.titleHi ? ex.titleHi : ex.title}
-                    </h3>
-                    <p className="text-[11px] text-slate-500">{formatDateTime(ex.startTime)} • {ex.durationMinutes} {tr('minutes')}</p>
-                    {ex.instructions && <p className="text-[11px] text-slate-600 line-clamp-2">{ex.instructions}</p>}
+      <section className="bg-gradient-to-b from-slate-50/90 via-white to-orange-50/30 border-y border-slate-200/70 py-14 sm:py-16">
+        <div className="max-w-7xl mx-auto px-4 dock-safe">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+            {/* Left Elevated Panel: Upcoming Online Examinations */}
+            <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200/90 shadow-[0_10px_30px_rgba(11,31,58,0.05)] overflow-hidden flex flex-col">
+              <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-wrap items-start justify-between gap-3 bg-gradient-to-r from-orange-50/70 to-white">
+                <div className="flex items-start gap-3.5 min-w-0">
+                  <div className="w-11 h-11 rounded-2xl bg-orange-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                    <BookOpen className="w-5 h-5" />
                   </div>
-                  <Link to="/login" className="text-xs font-bold text-orange-600 hover:underline inline-flex items-center gap-1">
-                    {ex.status === 'Available' ? tr('attemptViaPortal') : tr('viewDetails')} <ArrowRight className="w-3 h-3" />
-                  </Link>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="lg:col-span-5 space-y-4">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-orange-600">{lang === 'hi' ? 'परिणाम घोषणाएँ' : 'Official Declarations'}</p>
-            <h2 className="text-2xl font-extrabold text-navy-900">{tr('declaredResults')}</h2>
-            <p className="text-xs text-slate-500 mt-0.5">{tr('declaredResultsSub')}</p>
-          </div>
-          {declaredResults.length === 0 ? (
-            <div className="bg-orange-50/40 border border-dashed border-orange-200 rounded-2xl p-8 text-center text-sm text-slate-500">
-              {tr('noDeclaredResults')}
-            </div>
-          ) : (
-            <div className="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
-              {declaredResults.map((res: any) => (
-                <div key={res._id} className="p-4 flex items-center justify-between gap-3 hover:bg-orange-50/40 transition">
                   <div className="min-w-0">
-                    <span className="text-[10px] font-bold uppercase text-orange-600">{res.type} • {res.className}</span>
-                    <p className="font-bold text-navy-900 text-sm truncate">{res.title}</p>
-                    <p className="text-[11px] text-slate-500">{res.subjectName} • {formatDate(res.declaredAt)}</p>
+                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-orange-600">
+                      {lang === 'hi' ? 'ऑनलाइन परीक्षा पोर्टल' : 'Examination Schedule'}
+                    </p>
+                    <h2 className="text-xl sm:text-2xl font-extrabold text-navy-900 leading-tight">
+                      {tr('upcomingExams')}
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-0.5">{tr('upcomingExamsSub')}</p>
                   </div>
-                  <Link
-                    to="/login"
-                    className="shrink-0 px-3.5 py-2 rounded-full bg-orange-600 hover:bg-orange-700 text-white text-[11px] font-bold transition"
-                  >
-                    {tr('viewResults')}
-                  </Link>
                 </div>
-              ))}
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-100 text-orange-800 text-[11px] font-bold shrink-0">
+                  {upcomingExams.length} {lang === 'hi' ? 'परीक्षाएँ' : upcomingExams.length === 1 ? 'Exam' : 'Exams'}
+                </span>
+              </div>
+
+              <div className="p-5 sm:p-6 flex-1">
+                {upcomingExams.length === 0 ? (
+                  <div className="h-full min-h-[150px] flex flex-col items-center justify-center text-center bg-slate-50/70 border border-dashed border-slate-200 rounded-2xl p-6 gap-1.5">
+                    <BookOpen className="w-7 h-7 text-orange-300" />
+                    <p className="text-sm font-semibold text-slate-600">{tr('noUpcomingExams')}</p>
+                  </div>
+                ) : (
+                  <div className={`grid gap-4 ${upcomingExams.slice(0, 4).length === 1 ? 'grid-cols-1' : 'sm:grid-cols-2'}`}>
+                    {upcomingExams.slice(0, 4).map((ex: any) => (
+                      <div
+                        key={ex._id}
+                        className="rounded-2xl border border-slate-200 border-l-4 border-l-orange-500 bg-gradient-to-br from-white to-orange-50/25 p-5 hover:border-orange-300 hover:shadow-md transition flex flex-col justify-between gap-4"
+                      >
+                        <div className="space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-navy-900/5 text-navy-900 border border-slate-200">
+                              {ex.className} {ex.subjectName ? `• ${ex.subjectName}` : ''}
+                            </span>
+                            <span
+                              className={`inline-flex items-center gap-1.5 text-[10px] font-bold uppercase px-2.5 py-1 rounded-full ${
+                                ex.status === 'Available'
+                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                  : ex.status === 'Completed'
+                                  ? 'bg-slate-100 text-slate-600 border border-slate-200'
+                                  : 'bg-amber-50 text-amber-700 border border-amber-200'
+                              }`}
+                            >
+                              {ex.status === 'Available' && (
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                              )}
+                              {tr(`status${ex.status}`, ex.status)}
+                            </span>
+                          </div>
+
+                          <h3 className="font-extrabold text-navy-900 text-base leading-snug">
+                            {lang === 'hi' && ex.titleHi ? ex.titleHi : ex.title}
+                          </h3>
+
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600 font-medium">
+                            <span className="inline-flex items-center gap-1.5">
+                              <Calendar className="w-3.5 h-3.5 text-orange-500" />
+                              {formatDateTime(ex.startTime)}
+                            </span>
+                            <span className="inline-flex items-center gap-1.5">
+                              <Clock className="w-3.5 h-3.5 text-orange-500" />
+                              {ex.durationMinutes} {tr('minutes')}
+                            </span>
+                          </div>
+
+                          {ex.instructions && (
+                            <p className="text-xs text-slate-500 leading-relaxed line-clamp-2">
+                              {ex.instructions}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                          <Link
+                            to="/login"
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold shadow-xs transition"
+                          >
+                            {ex.status === 'Available' ? tr('attemptViaPortal') : tr('viewDetails')}
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </Link>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="px-5 sm:px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-slate-500 inline-flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                  {lang === 'hi' ? 'सुरक्षित टाइम-आधारित ऑनलाइन परीक्षा प्रणाली' : 'Server-timed secure online examination portal'}
+                </span>
+                <Link to="/login" className="font-bold text-orange-600 hover:underline inline-flex items-center gap-1">
+                  {tr('studentLogin')} <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
             </div>
-          )}
+
+            {/* Right Elevated Panel: Latest Declared Results */}
+            <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200/90 shadow-[0_10px_30px_rgba(11,31,58,0.05)] overflow-hidden flex flex-col">
+              <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-wrap items-start justify-between gap-3 bg-gradient-to-r from-navy-900/[0.04] to-white">
+                <div className="flex items-start gap-3.5 min-w-0">
+                  <div className="w-11 h-11 rounded-2xl bg-navy-900 text-white flex items-center justify-center shrink-0 shadow-sm">
+                    <Award className="w-5 h-5 text-orange-300" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-orange-600">
+                      {lang === 'hi' ? 'परिणाम घोषणाएँ' : 'Official Declarations'}
+                    </p>
+                    <h2 className="text-xl sm:text-2xl font-extrabold text-navy-900 leading-tight">
+                      {tr('declaredResults')}
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-0.5">{tr('declaredResultsSub')}</p>
+                  </div>
+                </div>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold shrink-0">
+                  {declaredResults.length} {lang === 'hi' ? 'घोषित' : 'Declared'}
+                </span>
+              </div>
+
+              <div className="p-5 sm:p-6 flex-1">
+                {declaredResults.length === 0 ? (
+                  <div className="h-full min-h-[150px] flex flex-col items-center justify-center text-center bg-slate-50/70 border border-dashed border-slate-200 rounded-2xl p-6 gap-1.5">
+                    <Award className="w-7 h-7 text-slate-300" />
+                    <p className="text-sm font-semibold text-slate-600">{tr('noDeclaredResults')}</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {declaredResults.slice(0, 5).map((res: any) => (
+                      <div
+                        key={res._id}
+                        className="rounded-2xl border border-slate-200 bg-gradient-to-r from-white to-slate-50/60 p-4 flex items-center justify-between gap-3 hover:border-orange-300 hover:shadow-sm transition"
+                      >
+                        <div className="flex items-start gap-3 min-w-0">
+                          <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
+                            <Award className="w-4 h-4" />
+                          </div>
+                          <div className="min-w-0 space-y-0.5">
+                            <span className="inline-block text-[10px] font-bold uppercase tracking-wide text-orange-600">
+                              {res.type} • {res.className}
+                            </span>
+                            <p className="font-extrabold text-navy-900 text-sm truncate">{res.title}</p>
+                            <p className="text-[11px] text-slate-500">
+                              {res.subjectName ? `${res.subjectName} • ` : ''}
+                              {formatDate(res.declaredAt)}
+                            </p>
+                          </div>
+                        </div>
+                        <Link
+                          to="/login"
+                          className="shrink-0 inline-flex items-center gap-1 px-3.5 py-2 rounded-full bg-orange-600 hover:bg-orange-700 text-white text-[11px] font-bold shadow-xs transition"
+                        >
+                          {tr('viewResults')}
+                        </Link>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="px-5 sm:px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+                <span className="text-slate-500 inline-flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-navy-900 shrink-0" />
+                  {lang === 'hi' ? 'व्यक्तिगत अंक केवल लॉगिन के बाद दिखेंगे।' : 'Individual marks stay private inside portal login.'}
+                </span>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
