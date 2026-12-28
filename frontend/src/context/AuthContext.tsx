@@ -94,6 +94,10 @@ export function getRoleHome(role?: string) {
       return '/parent';
     case 'student':
       return '/student';
+    case 'librarian':
+      return '/library-portal';
+    case 'accountant':
+      return '/fees-portal';
     default:
       return '/login';
   }

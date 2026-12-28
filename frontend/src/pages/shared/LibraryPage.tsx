@@ -37,8 +37,8 @@ export const LibraryPage: React.FC = () => {
   const { lang } = useLanguage();
   const hi = lang === 'hi';
   const toast = useToast();
-  const isStaff = user?.role === 'super_admin' || user?.role === 'teacher';
-  const isAdmin = user?.role === 'super_admin';
+  const isStaff = user?.role === 'super_admin' || user?.role === 'librarian';
+  const isAdmin = user?.role === 'super_admin' || user?.role === 'librarian';
 
   const [tab, setTab] = useState<'catalog' | 'issues' | 'overdue'>(isStaff ? 'issues' : 'issues');
   const [overview, setOverview] = useState<any>({});
@@ -80,7 +80,7 @@ export const LibraryPage: React.FC = () => {
       if (isStaff) {
         const [ovRes, stRes] = await Promise.all([
           api.get('/library/overview'),
-          api.get('/students', { params: { status: 'active', limit: 200 } }),
+          api.get('/library/students-lookup'),
         ]);
         setOverview(ovRes.data.data || {});
         setStudents(stRes.data.data || []);

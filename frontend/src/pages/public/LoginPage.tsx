@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useAuth, getRoleHome } from '../../context/AuthContext';
 import { useCms, resolveMediaUrl } from '../../context/CmsContext';
 import { useLanguage } from '../../i18n/LanguageContext';
@@ -15,6 +15,15 @@ export const LoginPage: React.FC = () => {
   const bannerImg = resolveMediaUrl(cms?.heroBanners?.[0]?.imageUrl);
   const toast = useToast();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const portal = searchParams.get('portal') || '';
+  const portalMeta: Record<string, { en: string; hi: string; color: string }> = {
+    library: { en: 'Library Manager Login (Restricted)', hi: 'पुस्तकालय प्रबंधक लॉगिन (केवल अधिकृत ID)', color: 'bg-orange-500/25 border-orange-300/60' },
+    fees: { en: 'Fees & Accounts Officer Login (Restricted)', hi: 'शुल्क एवं लेखा अधिकारी लॉगिन (केवल अधिकृत ID)', color: 'bg-emerald-500/25 border-emerald-300/60' },
+    teacher: { en: 'Faculty / Teacher Login', hi: 'शिक्षक पोर्टल लॉगिन', color: 'bg-sky-500/25 border-sky-300/60' },
+    student: { en: 'Student / Parent Login', hi: 'विद्यार्थी / अभिभावक लॉगिन', color: 'bg-white/20 border-white/40' },
+  };
+  const activePortal = portalMeta[portal] || null;
 
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
@@ -77,6 +86,12 @@ export const LoginPage: React.FC = () => {
           <p className="text-sm text-orange-50 leading-relaxed">
             {tr('auth.heroDesc')}
           </p>
+          {activePortal && (
+            <div className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-bold text-white ${activePortal.color}`}>
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+              {lang === 'hi' ? activePortal.hi : activePortal.en}
+            </div>
+          )}
         </div>
 
         <div className="relative mt-8 bg-white/15 backdrop-blur-sm border border-white/25 rounded-2xl p-4 space-y-2 text-xs text-orange-50">

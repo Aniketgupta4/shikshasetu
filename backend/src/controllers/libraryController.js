@@ -28,6 +28,17 @@ export const getLibraryOverview = asyncHandler(async (req, res) => {
   });
 });
 
+export const lookupStudentsForLibrary = asyncHandler(async (req, res) => {
+  const students = await Student.find({ schoolId: req.schoolId, status: 'active' })
+    .populate('classId', 'name')
+    .populate('sectionId', 'name')
+    .select('fullName studentId admissionNumber rollNumber guardianPhone classId sectionId')
+    .sort({ classId: 1, fullName: 1 })
+    .limit(500)
+    .lean();
+  return sendSuccess(res, students);
+});
+
 export const listBooks = asyncHandler(async (req, res) => {
   const filter = { schoolId: req.schoolId };
   if (req.query.category && req.query.category !== 'All') filter.category = req.query.category;

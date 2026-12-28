@@ -800,6 +800,90 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* ===================================================
+          7B. DEDICATED SCHOOL PORTALS (Strictly Role-Protected)
+          =================================================== */}
+      <section className="max-w-7xl mx-auto px-4 py-12 dock-safe">
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-orange-600">
+                {lang === 'hi' ? 'सुरक्षित डिजिटल पोर्टल्स' : 'RESTRICTED ACCESS PORTALS'}
+              </p>
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-navy-900">
+                {lang === 'hi' ? 'विद्यालय प्रबंधन ' : 'Dedicated School '}
+                <span className="text-orange-600">{lang === 'hi' ? 'लॉगिन पोर्टल्स' : 'Portals'}</span>
+              </h2>
+            </div>
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+              <ShieldCheck className="w-4 h-4 text-emerald-600" />
+              {lang === 'hi' ? 'केवल अधिकृत ID / Password से प्रवेश' : 'Role-protected individual logins'}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {[
+              {
+                to: '/login?portal=student',
+                icon: <Users className="w-5 h-5" />,
+                tone: 'bg-orange-50 text-orange-600 border-orange-200',
+                badge: lang === 'hi' ? 'विद्यार्थी / अभिभावक' : 'Student & Parent',
+                title: lang === 'hi' ? 'छात्र व अभिभावक पोर्टल' : 'Student & Parent Portal',
+                desc: lang === 'hi' ? 'उपस्थिति, परिणाम, शुल्क किस्तें, रसीदें व जारी पुस्तकें।' : 'Attendance, results, fee installments, receipts & library books.',
+              },
+              {
+                to: '/login?portal=teacher',
+                icon: <Presentation className="w-5 h-5" />,
+                tone: 'bg-sky-50 text-sky-700 border-sky-200',
+                badge: lang === 'hi' ? 'शिक्षक' : 'Faculty Only',
+                title: lang === 'hi' ? 'शिक्षक अकादमिक पोर्टल' : 'Faculty Portal',
+                desc: lang === 'hi' ? 'कक्षा उपस्थिति, अंक प्रविष्टि, टेस्ट, PYQ व वीडियो लेक्चर्स।' : 'Attendance, marks entry, online tests, PYQs & lectures.',
+              },
+              {
+                to: '/login?portal=library',
+                icon: <BookOpen className="w-5 h-5" />,
+                tone: 'bg-amber-50 text-amber-700 border-amber-200',
+                badge: lang === 'hi' ? 'केवल लाइब्रेरियन ID' : 'Librarian ID Only',
+                title: lang === 'hi' ? 'पुस्तकालय प्रबंधन' : 'Library Management',
+                desc: lang === 'hi' ? 'पुस्तक सूची, विद्यार्थी जारी/वापसी व विलंबित अलर्ट।' : 'Catalog, student book issue/return, fines & overdue alerts.',
+              },
+              {
+                to: '/login?portal=fees',
+                icon: <Award className="w-5 h-5" />,
+                tone: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                badge: lang === 'hi' ? 'केवल शुल्क अधिकारी ID' : 'Accountant ID Only',
+                title: lang === 'hi' ? 'शुल्क एवं लेखा पोर्टल' : 'Fees & Accounts',
+                desc: lang === 'hi' ? 'कक्षा शुल्क योजना, किस्त संग्रह व PDF रसीद।' : 'Class fee plans, installment collection & PDF receipts.',
+              },
+            ].map((card) => (
+              <Link
+                key={card.to}
+                to={card.to}
+                className="group bg-white rounded-2xl border border-slate-200 p-5 hover:border-orange-300 hover:shadow-lg transition flex flex-col justify-between gap-4"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className={`w-10 h-10 rounded-xl border flex items-center justify-center ${card.tone}`}>
+                      {card.icon}
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">
+                      {card.badge}
+                    </span>
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-extrabold text-navy-900 group-hover:text-orange-600 transition">{card.title}</h3>
+                    <p className="text-xs text-slate-600 mt-1 leading-relaxed">{card.desc}</p>
+                  </div>
+                </div>
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-orange-600">
+                  {lang === 'hi' ? 'लॉगिन करें' : 'Portal Login'} <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ===================================================
           8. FACULTY & PHOTO GALLERY PREVIEW (100% Dynamic from MongoDB)
           =================================================== */}
       {gallery.length > 0 && (

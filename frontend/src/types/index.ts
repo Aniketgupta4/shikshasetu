@@ -1,4 +1,4 @@
-export type UserRole = 'super_admin' | 'teacher' | 'parent' | 'student';
+export type UserRole = 'super_admin' | 'teacher' | 'parent' | 'student' | 'librarian' | 'accountant';
 
 export interface SchoolSettings {
   feeModuleEnabled: boolean;

@@ -36,7 +36,7 @@ export const FeesManagementPage: React.FC = () => {
   const { lang } = useLanguage();
   const hi = lang === 'hi';
   const toast = useToast();
-  const isAdmin = user?.role === 'super_admin';
+  const isAdmin = user?.role === 'super_admin' || user?.role === 'accountant';
 
   const [tab, setTab] = useState<'ledgers' | 'structures'>('ledgers');
   const [ledgers, setLedgers] = useState<any[]>([]);

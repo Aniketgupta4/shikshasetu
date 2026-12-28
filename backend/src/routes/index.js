@@ -49,6 +49,7 @@ import * as vlCtrl from '../controllers/videoLectureController.js';
 import * as vbCtrl from '../controllers/videoAndBackupController.js';
 import * as libCtrl from '../controllers/libraryController.js';
 import * as feeSysCtrl from '../controllers/feeSystemController.js';
+import * as staffAccCtrl from '../controllers/staffAccountController.js';
 import { uploadCmsMedia } from '../config/cmsStorage.js';
 
 const router = Router();
@@ -257,27 +258,35 @@ router.patch('/tcs/:id/status', authenticate, authorize('super_admin'), tcCtrl.u
 router.get('/tcs/:id/pdf', authenticate, tcCtrl.downloadTcPdf);
 router.delete('/tcs/:id', authenticate, authorize('super_admin'), dhCtrl.deleteTc);
 
-// Full Library Management System (Books + Student-Linked Issue/Return + Overdue)
-router.get('/library/overview', authenticate, authorize('super_admin', 'teacher'), libCtrl.getLibraryOverview);
-router.get('/library/books', authenticate, libCtrl.listBooks);
-router.post('/library/books', authenticate, authorize('super_admin', 'teacher'), libCtrl.createBook);
-router.put('/library/books/:id', authenticate, authorize('super_admin', 'teacher'), libCtrl.updateBook);
-router.delete('/library/books/:id', authenticate, authorize('super_admin'), libCtrl.deleteBook);
-router.get('/library/issues', authenticate, libCtrl.listIssues);
-router.post('/library/issues', authenticate, authorize('super_admin', 'teacher'), libCtrl.issueBook);
-router.patch('/library/issues/:id/return', authenticate, authorize('super_admin', 'teacher'), libCtrl.returnBook);
-router.delete('/library/issues/:id', authenticate, authorize('super_admin'), libCtrl.deleteIssueRecord);
+// Dedicated Staff Logins (Librarian & Fees Accountant — Super Admin ONLY)
+router.get('/staff-accounts', authenticate, authorize('super_admin'), staffAccCtrl.listStaffAccounts);
+router.post('/staff-accounts', authenticate, authorize('super_admin'), staffAccCtrl.createStaffAccount);
+router.patch('/staff-accounts/:id/reset-password', authenticate, authorize('super_admin'), staffAccCtrl.resetStaffPassword);
+router.patch('/staff-accounts/:id/toggle', authenticate, authorize('super_admin'), staffAccCtrl.toggleStaffAccount);
+router.delete('/staff-accounts/:id', authenticate, authorize('super_admin'), staffAccCtrl.deleteStaffAccount);
 
-// Full Fees Structure & Installment Payment System
-router.get('/fee-system/structures', authenticate, authorize('super_admin'), feeSysCtrl.listFeeStructures);
-router.post('/fee-system/structures', authenticate, authorize('super_admin'), feeSysCtrl.upsertFeeStructure);
-router.delete('/fee-system/structures/:id', authenticate, authorize('super_admin'), feeSysCtrl.deleteFeeStructure);
-router.post('/fee-system/structures/:id/generate-ledgers', authenticate, authorize('super_admin'), feeSysCtrl.generateClassLedgers);
-router.get('/fee-system/ledgers', authenticate, feeSysCtrl.listFeeLedgers);
-router.post('/fee-system/ledgers/:id/pay', authenticate, authorize('super_admin'), feeSysCtrl.recordInstallmentPayment);
-router.patch('/fee-system/ledgers/:id/discount', authenticate, authorize('super_admin'), feeSysCtrl.updateLedgerDiscount);
-router.delete('/fee-system/ledgers/:id', authenticate, authorize('super_admin'), feeSysCtrl.deleteFeeLedger);
-router.get('/fee-system/ledgers/:id/receipt/:paymentId/pdf', authenticate, feeSysCtrl.downloadFeeReceiptPdf);
+// Full Library Management System (STRICT: Super Admin + Dedicated Librarian ID ONLY)
+router.get('/library/overview', authenticate, authorize('super_admin', 'librarian'), libCtrl.getLibraryOverview);
+router.get('/library/students-lookup', authenticate, authorize('super_admin', 'librarian'), libCtrl.lookupStudentsForLibrary);
+router.get('/library/books', authenticate, authorize('super_admin', 'librarian', 'student', 'parent'), libCtrl.listBooks);
+router.post('/library/books', authenticate, authorize('super_admin', 'librarian'), libCtrl.createBook);
+router.put('/library/books/:id', authenticate, authorize('super_admin', 'librarian'), libCtrl.updateBook);
+router.delete('/library/books/:id', authenticate, authorize('super_admin', 'librarian'), libCtrl.deleteBook);
+router.get('/library/issues', authenticate, authorize('super_admin', 'librarian', 'student', 'parent'), libCtrl.listIssues);
+router.post('/library/issues', authenticate, authorize('super_admin', 'librarian'), libCtrl.issueBook);
+router.patch('/library/issues/:id/return', authenticate, authorize('super_admin', 'librarian'), libCtrl.returnBook);
+router.delete('/library/issues/:id', authenticate, authorize('super_admin', 'librarian'), libCtrl.deleteIssueRecord);
+
+// Full Fees Structure & Installment Payment System (STRICT: Super Admin + Dedicated Accountant ID ONLY)
+router.get('/fee-system/structures', authenticate, authorize('super_admin', 'accountant'), feeSysCtrl.listFeeStructures);
+router.post('/fee-system/structures', authenticate, authorize('super_admin', 'accountant'), feeSysCtrl.upsertFeeStructure);
+router.delete('/fee-system/structures/:id', authenticate, authorize('super_admin', 'accountant'), feeSysCtrl.deleteFeeStructure);
+router.post('/fee-system/structures/:id/generate-ledgers', authenticate, authorize('super_admin', 'accountant'), feeSysCtrl.generateClassLedgers);
+router.get('/fee-system/ledgers', authenticate, authorize('super_admin', 'accountant', 'student', 'parent'), feeSysCtrl.listFeeLedgers);
+router.post('/fee-system/ledgers/:id/pay', authenticate, authorize('super_admin', 'accountant'), feeSysCtrl.recordInstallmentPayment);
+router.patch('/fee-system/ledgers/:id/discount', authenticate, authorize('super_admin', 'accountant'), feeSysCtrl.updateLedgerDiscount);
+router.delete('/fee-system/ledgers/:id', authenticate, authorize('super_admin', 'accountant'), feeSysCtrl.deleteFeeLedger);
+router.get('/fee-system/ledgers/:id/receipt/:paymentId/pdf', authenticate, authorize('super_admin', 'accountant', 'student', 'parent'), feeSysCtrl.downloadFeeReceiptPdf);
 
 // Optional Fee Module (Legacy)
 router.get('/fees', authenticate, authorize('super_admin'), feeCtrl.listFees);

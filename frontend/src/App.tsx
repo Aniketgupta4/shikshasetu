@@ -65,6 +65,7 @@ import { WhatsAppBroadcastPage } from './pages/shared/WhatsAppBroadcastPage';
 import { BackupCenterPage } from './pages/admin/BackupCenterPage';
 import { LibraryPage } from './pages/shared/LibraryPage';
 import { FeesManagementPage } from './pages/shared/FeesManagementPage';
+import { StaffAccountsPage } from './pages/admin/StaffAccountsPage';
 import { StudentsPage } from './pages/admin/StudentsPage';
 import { TeachersPage } from './pages/admin/TeachersPage';
 import { ClassesSectionsPage } from './pages/admin/ClassesSectionsPage';
@@ -177,6 +178,7 @@ const adminNav: NavItem[] = [
   { to: '/admin/welfare', label: 'Welfare & Distribution', icon: <Award className="w-4 h-4" /> },
   { to: '/admin/library', label: 'Library Management', icon: <BookOpenCheck className="w-4 h-4" /> },
   { to: '/admin/fees', label: 'Fees & Installments', icon: <FileSpreadsheet className="w-4 h-4" /> },
+  { to: '/admin/staff-accounts', label: 'Staff Logins', icon: <ShieldCheck className="w-4 h-4" /> },
   { to: '/admin/whatsapp-templates', label: 'WhatsApp Templates', icon: <ClipboardList className="w-4 h-4" /> },
   { to: '/admin/whatsapp-broadcast', label: 'WhatsApp Broadcast', icon: <Bell className="w-4 h-4" /> },
   { to: '/admin/attendance', label: 'Attendance', icon: <CalendarCheck className="w-4 h-4" /> },
@@ -201,7 +203,6 @@ const teacherNav: NavItem[] = [
   { to: '/teacher/timetable', label: 'Timetable', icon: <Calendar className="w-4 h-4" /> },
   { to: '/teacher/substitutes', label: 'Proxy Duties', icon: <Users className="w-4 h-4" /> },
   { to: '/teacher/study-materials', label: 'Homework & Materials', icon: <BookOpenCheck className="w-4 h-4" /> },
-  { to: '/teacher/library', label: 'Library Management', icon: <BookOpenCheck className="w-4 h-4" /> },
   { to: '/teacher/leaves', label: 'Leave Applications', icon: <FileCheck2 className="w-4 h-4" /> },
   { to: '/teacher/students', label: 'My Students', icon: <Users className="w-4 h-4" /> },
   { to: '/teacher/attendance', label: 'Attendance', icon: <CalendarCheck className="w-4 h-4" /> },
@@ -279,6 +280,14 @@ const ScrollToTop: React.FC = () => {
   return null;
 };
 
+const libraryNav: NavItem[] = [
+  { to: '/library-portal', label: 'Library Management', icon: <BookOpenCheck className="w-4 h-4" />, end: true },
+];
+
+const feesNav: NavItem[] = [
+  { to: '/fees-portal', label: 'Fees & Installments', icon: <FileSpreadsheet className="w-4 h-4" />, end: true },
+];
+
 export default function App() {
   return (
     <LanguageProvider>
@@ -352,6 +361,7 @@ export default function App() {
                   <Route path="welfare" element={<WelfarePage />} />
                   <Route path="library" element={<LibraryPage />} />
                   <Route path="fees" element={<FeesManagementPage />} />
+                  <Route path="staff-accounts" element={<StaffAccountsPage />} />
                   <Route path="whatsapp-templates" element={<WhatsAppSettingsPage />} />
                   <Route path="whatsapp-broadcast" element={<WhatsAppBroadcastPage />} />
                   <Route path="backup" element={<BackupCenterPage />} />
@@ -385,7 +395,6 @@ export default function App() {
                   <Route path="timetable" element={<TimetablePage />} />
                   <Route path="substitutes" element={<SubstitutesPage />} />
                   <Route path="study-materials" element={<StudyMaterialsPage />} />
-                  <Route path="library" element={<LibraryPage />} />
                   <Route path="leaves" element={<LeaveApplicationsPage />} />
                   <Route path="students" element={<StudentsPage />} />
                   <Route path="attendance" element={<AttendancePage />} />
@@ -453,6 +462,30 @@ export default function App() {
                   <Route path="fees" element={<FeesManagementPage />} />
                   <Route path="notices" element={<NoticesManagePage />} />
                   <Route path="calendar" element={<CalendarManagePage />} />
+                </Route>
+
+                {/* Isolated Dedicated Librarian Portal */}
+                <Route
+                  path="/library-portal"
+                  element={
+                    <ProtectedRoute roles={['librarian', 'super_admin']}>
+                      <DashboardLayout title="Library Management Portal" roleLabel="Librarian" navItems={libraryNav} />
+                    </ProtectedRoute>
+                  }
+                >
+                  <Route index element={<LibraryPage />} />
+                </Route>
+
+                {/* Isolated Dedicated Fees & Accounts Portal */}
+                <Route
+                  path="/fees-portal"
+                  element={
+                    <ProtectedRoute roles={['accountant', 'super_admin']}>
+                      <DashboardLayout title="Fees & Accounts Portal" roleLabel="Accountant" navItems={feesNav} />
+                    </ProtectedRoute>
+                  }
+                >
+                  <Route index element={<FeesManagementPage />} />
                 </Route>
 
                 <Route path="*" element={<Navigate to="/" replace />} />
