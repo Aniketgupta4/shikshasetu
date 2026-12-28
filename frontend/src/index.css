@@ -190,17 +190,18 @@ dialog::backdrop {
   background: #EA580C;
 }
 
-@keyframes ss-splash-fill {
-  0% { width: 8%; }
-  55% { width: 72%; }
-  100% { width: 100%; }
+@keyframes ss-splash-hold {
+  0% { width: 10%; }
+  25% { width: 42%; }
+  60% { width: 72%; }
+  100% { width: 88%; }
 }
 @keyframes ss-logo-pop {
-  0% { opacity: 0; transform: scale(0.88); }
+  0% { opacity: 0; transform: scale(0.9); }
   100% { opacity: 1; transform: scale(1); }
 }
-.ss-splash-progress {
-  animation: ss-splash-fill 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+.ss-splash-loading {
+  animation: ss-splash-hold 4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 .ss-logo-pop {
   animation: ss-logo-pop 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
