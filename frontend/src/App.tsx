@@ -29,6 +29,7 @@ import { LanguageProvider } from './i18n/LanguageContext';
 import { ToastProvider } from './components/ui/Toast';
 import { PublicLayout } from './components/layout/PublicLayout';
 import { DashboardLayout, NavItem } from './components/layout/DashboardLayout';
+import { SplashPreloader } from './components/ui/SplashPreloader';
 
 // Public Pages (100% Dynamic from MongoDB CMS)
 import { HomePage } from './pages/public/HomePage';
@@ -275,6 +276,7 @@ export default function App() {
       <ToastProvider>
         <AuthProvider>
           <CmsProvider>
+            <SplashPreloader />
             <BrowserRouter>
               <ScrollToTop />
               <Routes>

@@ -190,6 +190,30 @@ dialog::backdrop {
   background: #EA580C;
 }
 
+@keyframes ss-splash-fill {
+  0% { width: 8%; }
+  55% { width: 72%; }
+  100% { width: 100%; }
+}
+@keyframes ss-logo-pop {
+  0% { opacity: 0; transform: scale(0.88); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.ss-splash-progress {
+  animation: ss-splash-fill 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.ss-logo-pop {
+  animation: ss-logo-pop 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.footer-grid-bg {
+  background-color: #071526;
+  background-image:
+    linear-gradient(rgba(148, 163, 184, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.055) 1px, transparent 1px);
+  background-size: 38px 38px;
+}
+
 @media print {
   .no-print { display: none !important; }
 }

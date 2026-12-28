@@ -268,78 +268,159 @@ export const PublicLayout: React.FC = () => {
         <Outlet />
       </main>
 
-      {/* Dark Navy Grid Footer (matches screenshot 8) */}
+      {/* Sleek Dark Navy Grid Footer */}
       <footer className="footer-grid-bg text-slate-200 mt-16 border-t-4 border-orange-500">
-        <div className="max-w-7xl mx-auto px-4 py-14 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 dock-safe">
-          {/* Brand & Contact Box */}
+        <div className="max-w-7xl mx-auto px-5 sm:px-6 py-14 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 dock-safe">
+          {/* Brand, Contact Card & Follow Us */}
           <div className="lg:col-span-4 space-y-5">
-            <div className="flex items-center gap-3">
-              <img
-                src={logoUrl || '/images/school-logo.png'}
-                alt={school?.name || 'ShikshaSetu School Logo'}
-                className="w-11 h-11 rounded-full object-contain bg-white shrink-0 shadow-xs"
-              />
-              <div className="leading-tight">
-                <p className="font-extrabold text-white text-sm uppercase tracking-wide">{pickLang(school?.name, school?.nameHi, lang) || tr('brand')}</p>
-                <p className="text-[11px] font-bold text-orange-400 uppercase tracking-wider">{tr('classesRange')}</p>
+            <div className="flex items-center gap-3.5">
+              <div className="w-12 h-12 rounded-full bg-white p-1 shrink-0 shadow-md ring-2 ring-white/10">
+                <img
+                  src={logoUrl || '/images/school-logo.png'}
+                  alt={school?.name || 'ShikshaSetu School Logo'}
+                  className="w-full h-full rounded-full object-contain"
+                />
+              </div>
+              <div className="leading-tight min-w-0">
+                <p className="font-extrabold text-white text-base uppercase tracking-wide truncate">
+                  {pickLang(school?.name, school?.nameHi, lang) || tr('brand')}
+                </p>
+                <p className="text-[11px] font-bold text-orange-400 uppercase tracking-widest mt-0.5">
+                  {tr('classesRange')}
+                </p>
               </div>
             </div>
-            <p className="text-xs text-slate-300 leading-relaxed">
-              {pickLang(footer?.description, footer?.descriptionHi, lang) || (lang === 'hi' ? 'सुलभ माध्यमिक शिक्षा और पारदर्शी डिजिटल विद्यालय प्रशासन के लिए समर्पित।' : 'Dedicated to accessible secondary education and transparent digital school governance.')}
+
+            <p className="text-[13px] text-slate-300/90 leading-relaxed max-w-sm">
+              {pickLang(footer?.description, footer?.descriptionHi, lang) || (lang === 'hi' ? 'सुलभ माध्यमिक शिक्षा, मजबूत नैतिक मूल्यों और पारदर्शी डिजिटल विद्यालय प्रशासन के लिए समर्पित।' : 'Dedicated to accessible secondary education, academic excellence, and transparent digital school governance.')}
             </p>
-            <div className="rounded-xl border border-white/15 bg-white/5 p-4 space-y-2.5 text-xs text-slate-300">
-              <p className="flex items-start gap-2.5"><MapPin className="w-4 h-4 text-orange-400 shrink-0 mt-0.5" /><span>{pickLang(contact?.address, contact?.addressHi, lang) || school?.address}</span></p>
-              <p className="flex items-center gap-2.5"><Phone className="w-4 h-4 text-orange-400 shrink-0" /><span>{contact?.phone || school?.phone}</span></p>
-              {contact?.whatsapp && <p className="flex items-center gap-2.5"><MessageCircle className="w-4 h-4 text-emerald-400 shrink-0" /><span>WhatsApp: {contact.whatsapp}</span></p>}
-              <p className="flex items-center gap-2.5"><Mail className="w-4 h-4 text-orange-400 shrink-0" /><span>{contact?.email || school?.email}</span></p>
+
+            {/* Translucent Rounded Contact Card */}
+            <div className="rounded-2xl border border-white/12 bg-white/[0.03] backdrop-blur-xs p-4 space-y-3 text-[13px] text-slate-200">
+              {(contact?.address || school?.address) && (
+                <p className="flex items-start gap-3">
+                  <MapPin className="w-4 h-4 text-orange-400 shrink-0 mt-0.5" />
+                  <span className="leading-snug">{pickLang(contact?.address, contact?.addressHi, lang) || school?.address}</span>
+                </p>
+              )}
+              {(contact?.phone || school?.phone) && (
+                <a href={`tel:${String(contact?.phone || school?.phone).replace(/\s+/g, '')}`} className="flex items-center gap-3 hover:text-white transition">
+                  <Phone className="w-4 h-4 text-orange-400 shrink-0" />
+                  <span>{contact?.phone || school?.phone}</span>
+                </a>
+              )}
+              {contact?.whatsapp && (
+                <a
+                  href={`https://wa.me/${String(contact.whatsapp).replace(/\D/g, '').replace(/^(\d{10})$/, '91$1')}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center gap-3 text-emerald-400 hover:text-emerald-300 font-medium transition"
+                >
+                  <MessageCircle className="w-4 h-4 shrink-0" />
+                  <span>WhatsApp: {contact.whatsapp}</span>
+                </a>
+              )}
+              {(contact?.email || school?.email) && (
+                <a href={`mailto:${contact?.email || school?.email}`} className="flex items-center gap-3 hover:text-white transition break-all">
+                  <Mail className="w-4 h-4 text-orange-400 shrink-0" />
+                  <span>{contact?.email || school?.email}</span>
+                </a>
+              )}
             </div>
-            <div className="flex items-center gap-2">
-              {social.instagram && <a href={social.instagram} target="_blank" rel="noreferrer" aria-label="Instagram" className="w-9 h-9 rounded-full border border-white/15 flex items-center justify-center hover:bg-orange-600 hover:border-orange-600 transition"><Instagram className="w-4 h-4" /></a>}
-              {social.facebook && <a href={social.facebook} target="_blank" rel="noreferrer" aria-label="Facebook" className="w-9 h-9 rounded-full border border-white/15 flex items-center justify-center hover:bg-orange-600 hover:border-orange-600 transition"><Facebook className="w-4 h-4" /></a>}
-              {social.youtube && <a href={social.youtube} target="_blank" rel="noreferrer" aria-label="YouTube" className="w-9 h-9 rounded-full border border-white/15 flex items-center justify-center hover:bg-orange-600 hover:border-orange-600 transition"><Youtube className="w-4 h-4" /></a>}
-              {social.linkedin && <a href={social.linkedin} target="_blank" rel="noreferrer" aria-label="LinkedIn" className="w-9 h-9 rounded-full border border-white/15 flex items-center justify-center hover:bg-orange-600 hover:border-orange-600 transition"><Linkedin className="w-4 h-4" /></a>}
+
+            {/* Follow Us Brand-Colored Icons */}
+            <div className="space-y-2.5 pt-1">
+              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">
+                {lang === 'hi' ? 'हमसे जुड़ें' : 'FOLLOW US'}
+              </p>
+              <div className="flex flex-wrap items-center gap-2.5">
+                {contact?.whatsapp && (
+                  <a
+                    href={`https://wa.me/${String(contact.whatsapp).replace(/\D/g, '').replace(/^(\d{10})$/, '91$1')}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label="WhatsApp"
+                    className="w-10 h-10 rounded-full border border-white/15 bg-white/[0.04] flex items-center justify-center text-emerald-400 hover:bg-emerald-500/15 hover:border-emerald-400/50 transition"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                  </a>
+                )}
+                {social.instagram && (
+                  <a href={social.instagram} target="_blank" rel="noreferrer" aria-label="Instagram" className="w-10 h-10 rounded-full border border-white/15 bg-white/[0.04] flex items-center justify-center text-pink-400 hover:bg-pink-500/15 hover:border-pink-400/50 transition">
+                    <Instagram className="w-4 h-4" />
+                  </a>
+                )}
+                {social.facebook && (
+                  <a href={social.facebook} target="_blank" rel="noreferrer" aria-label="Facebook" className="w-10 h-10 rounded-full border border-white/15 bg-white/[0.04] flex items-center justify-center text-blue-400 hover:bg-blue-500/15 hover:border-blue-400/50 transition">
+                    <Facebook className="w-4 h-4" />
+                  </a>
+                )}
+                {social.youtube && (
+                  <a href={social.youtube} target="_blank" rel="noreferrer" aria-label="YouTube" className="w-10 h-10 rounded-full border border-white/15 bg-white/[0.04] flex items-center justify-center text-red-400 hover:bg-red-500/15 hover:border-red-400/50 transition">
+                    <Youtube className="w-4 h-4" />
+                  </a>
+                )}
+                {social.linkedin && (
+                  <a href={social.linkedin} target="_blank" rel="noreferrer" aria-label="LinkedIn" className="w-10 h-10 rounded-full border border-white/15 bg-white/[0.04] flex items-center justify-center text-sky-400 hover:bg-sky-500/15 hover:border-sky-400/50 transition">
+                    <Linkedin className="w-4 h-4" />
+                  </a>
+                )}
+              </div>
             </div>
           </div>
 
-          {/* Dynamic Footer Columns */}
+          {/* Dynamic Footer Columns with Crisp Orange Underline */}
           {(footer?.columns || []).slice(0, 2).map((col: any, idx: number) => (
-            <div key={idx} className="lg:col-span-3">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-white mb-4">{pickLang(col.heading, col.headingHi, lang)}</p>
-              <ul className="space-y-2.5 text-xs text-slate-300">
+            <div key={idx} className="lg:col-span-3 space-y-4">
+              <div>
+                <p className="text-[13px] font-extrabold uppercase tracking-wider text-white">
+                  {pickLang(col.heading, col.headingHi, lang)}
+                </p>
+                <div className="w-7 h-[3px] rounded-full bg-orange-500 mt-2" />
+              </div>
+              <ul className="space-y-3 text-[13px] text-slate-300/90">
                 {(col.links || []).map((lnk: any, i: number) => (
                   <li key={i}>
-                    <Link to={lnk.path} className="hover:text-orange-400 transition font-medium">{tr(`nav.${lnk.label}`, pickLang(lnk.label, lnk.labelHi, lang))}</Link>
+                    <Link to={lnk.path} className="hover:text-orange-400 transition font-medium inline-block">
+                      {tr(`nav.${lnk.label}`, pickLang(lnk.label, lnk.labelHi, lang))}
+                    </Link>
                   </li>
                 ))}
               </ul>
             </div>
           ))}
 
-          {/* Stay Connected */}
-          <div className="lg:col-span-2 space-y-3">
-            <p className="text-xs font-extrabold uppercase tracking-wider text-white">{tr('importantLinks')}</p>
-            <p className="text-xs text-slate-300 leading-relaxed">
-              {lang === 'hi' ? 'प्रवेश स्थिति, सूचनाएँ, उपस्थिति और परीक्षा परिणाम देखें।' : 'Check real-time admission status, notices, attendance & results.'}
-            </p>
-            {data?.admissionWindow?.canSubmitNew !== false ? (
-              <Link to="/online-admission" className="inline-flex items-center justify-center w-full px-4 py-2.5 rounded-full bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold transition">
-                {tr('admission.applyBtn')} →
+          {/* Quick Actions Column */}
+          <div className="lg:col-span-2 space-y-4">
+            <div>
+              <p className="text-[13px] font-extrabold uppercase tracking-wider text-white">{tr('importantLinks')}</p>
+              <div className="w-7 h-[3px] rounded-full bg-orange-500 mt-2" />
+            </div>
+            <ul className="space-y-2.5 text-[13px] text-slate-300/90 pb-1">
+              <li><Link to="/papers" className="hover:text-orange-400 transition font-medium">{lang === 'hi' ? 'PYQ एवं प्रश्न-पत्र' : 'PYQ & Papers'}</Link></li>
+              <li><Link to="/videos" className="hover:text-orange-400 transition font-medium">{lang === 'hi' ? 'वीडियो लेक्चर्स' : 'Video Lectures'}</Link></li>
+            </ul>
+            <div className="space-y-2.5">
+              {data?.admissionWindow?.canSubmitNew !== false ? (
+                <Link to="/online-admission" className="inline-flex items-center justify-center w-full px-4 py-2.5 rounded-full bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold shadow-md transition">
+                  {tr('admission.applyBtn')} →
+                </Link>
+              ) : (
+                <Link to="/admission-guidelines" className="inline-flex items-center justify-center w-full px-4 py-2.5 rounded-full bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold shadow-md transition">
+                  {tr('admission.guidelinesBtn')}
+                </Link>
+              )}
+              <Link to="/login" className="inline-flex items-center justify-center w-full px-4 py-2.5 rounded-full border border-white/20 hover:bg-white/10 text-white text-xs font-semibold transition">
+                {tr('portalLogin')}
               </Link>
-            ) : (
-              <Link to="/admission-guidelines" className="inline-flex items-center justify-center w-full px-4 py-2.5 rounded-full bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold transition">
-                {tr('admission.guidelinesBtn')}
-              </Link>
-            )}
-            <Link to="/login" className="inline-flex items-center justify-center w-full px-4 py-2.5 rounded-full border border-white/25 hover:bg-white/10 text-white text-xs font-semibold transition">
-              {tr('portalLogin')}
-            </Link>
+            </div>
           </div>
         </div>
 
-        <div className="border-t border-white/10 py-4 px-4">
+        <div className="border-t border-white/10 py-4 px-5">
           <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-400 dock-safe">
-            <span>{pickLang(footer?.copyrightText, footer?.copyrightTextHi, lang) || `© ${new Date().getFullYear()} ShikshaSetu.`}</span>
-            <span>{pickLang(school?.name, school?.nameHi, lang) || tr('brand')}</span>
+            <span>{pickLang(footer?.copyrightText, footer?.copyrightTextHi, lang) || `© ${new Date().getFullYear()} ShikshaSetu. All rights reserved.`}</span>
+            <span className="text-slate-300 font-medium">{pickLang(school?.name, school?.nameHi, lang) || tr('brand')}</span>
           </div>
         </div>
       </footer>
