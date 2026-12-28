@@ -58,6 +58,10 @@ import { SubstitutesPage } from './pages/admin/SubstitutesPage';
 import { QuestionBankPage } from './pages/shared/QuestionBankPage';
 import { QuestionPapersPage } from './pages/public/QuestionPapersPage';
 import { QuestionPapersManagePage } from './pages/shared/QuestionPapersManagePage';
+import { VideoLecturesPage } from './pages/public/VideoLecturesPage';
+import { VideoLecturesManagePage } from './pages/shared/VideoLecturesManagePage';
+import { WhatsAppBroadcastPage } from './pages/shared/WhatsAppBroadcastPage';
+import { BackupCenterPage } from './pages/admin/BackupCenterPage';
 import { StudentsPage } from './pages/admin/StudentsPage';
 import { TeachersPage } from './pages/admin/TeachersPage';
 import { ClassesSectionsPage } from './pages/admin/ClassesSectionsPage';
@@ -169,16 +173,19 @@ const adminNav: NavItem[] = [
   { to: '/admin/leaves', label: 'Leave Applications', icon: <FileCheck2 className="w-4 h-4" /> },
   { to: '/admin/welfare', label: 'Welfare & Distribution', icon: <Award className="w-4 h-4" /> },
   { to: '/admin/whatsapp-templates', label: 'WhatsApp Templates', icon: <ClipboardList className="w-4 h-4" /> },
+  { to: '/admin/whatsapp-broadcast', label: 'WhatsApp Broadcast', icon: <Bell className="w-4 h-4" /> },
   { to: '/admin/attendance', label: 'Attendance', icon: <CalendarCheck className="w-4 h-4" /> },
   { to: '/admin/attendance-analytics', label: 'Attendance Analytics', icon: <BarChart3 className="w-4 h-4" /> },
   { to: '/admin/exams', label: 'Examinations', icon: <BookOpenCheck className="w-4 h-4" /> },
   { to: '/admin/online-exams', label: 'Online Examinations', icon: <ClipboardEdit className="w-4 h-4" /> },
   { to: '/admin/question-bank', label: 'Question Bank', icon: <BookOpenCheck className="w-4 h-4" /> },
   { to: '/admin/papers', label: 'PYQ & Papers', icon: <FileCheck2 className="w-4 h-4" /> },
+  { to: '/admin/videos', label: 'Video Lectures', icon: <Globe className="w-4 h-4" /> },
   { to: '/admin/results', label: 'Results', icon: <Award className="w-4 h-4" /> },
   { to: '/admin/calendar', label: 'School Calendar', icon: <Calendar className="w-4 h-4" /> },
   { to: '/admin/tcs', label: 'Transfer Certificates', icon: <FileBadge2 className="w-4 h-4" /> },
   { to: '/admin/reports', label: 'Reports', icon: <FileSpreadsheet className="w-4 h-4" /> },
+  { to: '/admin/backup', label: 'School Backup', icon: <FileBadge2 className="w-4 h-4" /> },
   { to: '/admin/audit-logs', label: 'Audit Logs', icon: <ShieldCheck className="w-4 h-4" /> },
   { to: '/admin/settings', label: 'ERP Settings', icon: <Settings className="w-4 h-4" /> },
 ];
@@ -197,6 +204,8 @@ const teacherNav: NavItem[] = [
   { to: '/teacher/online-exams', label: 'Online Examinations', icon: <ClipboardEdit className="w-4 h-4" /> },
   { to: '/teacher/question-bank', label: 'Question Bank', icon: <BookOpenCheck className="w-4 h-4" /> },
   { to: '/teacher/papers', label: 'PYQ & Papers', icon: <FileCheck2 className="w-4 h-4" /> },
+  { to: '/teacher/videos', label: 'Video Lectures', icon: <Globe className="w-4 h-4" /> },
+  { to: '/teacher/whatsapp-broadcast', label: 'WhatsApp Broadcast', icon: <Bell className="w-4 h-4" /> },
   { to: '/teacher/marks', label: 'Marks Entry', icon: <ClipboardEdit className="w-4 h-4" /> },
   { to: '/teacher/notices', label: 'Class Notices', icon: <Bell className="w-4 h-4" /> },
   { to: '/teacher/calendar', label: 'School Calendar', icon: <Calendar className="w-4 h-4" /> },
@@ -215,6 +224,7 @@ const parentNav: NavItem[] = [
   { to: '/parent/attendance', label: 'Attendance', icon: <CalendarCheck className="w-4 h-4" /> },
   { to: '/parent/online-exams', label: 'Online Examinations', icon: <ClipboardEdit className="w-4 h-4" /> },
   { to: '/parent/papers', label: 'PYQ & Papers', icon: <FileCheck2 className="w-4 h-4" /> },
+  { to: '/parent/videos', label: 'Video Lectures', icon: <Globe className="w-4 h-4" /> },
   { to: '/parent/results', label: 'Results & Report Cards', icon: <Award className="w-4 h-4" /> },
   { to: '/parent/notices', label: 'Notices', icon: <Bell className="w-4 h-4" /> },
   { to: '/parent/calendar', label: 'School Calendar', icon: <Calendar className="w-4 h-4" /> },
@@ -229,6 +239,7 @@ const studentNav: NavItem[] = [
   { to: '/student/attendance', label: 'Attendance', icon: <CalendarCheck className="w-4 h-4" /> },
   { to: '/student/online-exams', label: 'Online Examinations', icon: <ClipboardEdit className="w-4 h-4" /> },
   { to: '/student/papers', label: 'PYQ & Papers', icon: <FileCheck2 className="w-4 h-4" /> },
+  { to: '/student/videos', label: 'Video Lectures', icon: <Globe className="w-4 h-4" /> },
   { to: '/student/results', label: 'Results & Report Cards', icon: <Award className="w-4 h-4" /> },
   { to: '/student/notices', label: 'Notice Board', icon: <Bell className="w-4 h-4" /> },
   { to: '/student/calendar', label: 'School Calendar', icon: <Calendar className="w-4 h-4" /> },
@@ -252,6 +263,7 @@ export default function App() {
                   <Route path="/gallery" element={<GalleryPage />} />
                   <Route path="/alumni" element={<AlumniPage />} />
                   <Route path="/papers" element={<QuestionPapersPage />} />
+                  <Route path="/videos" element={<VideoLecturesPage />} />
                   <Route path="/admission-guidelines" element={<AdmissionGuidelinesPage />} />
                   <Route path="/online-admission" element={<OnlineAdmissionPage />} />
                   <Route path="/track-application" element={<TrackApplicationPage />} />
@@ -303,12 +315,15 @@ export default function App() {
                   <Route path="leaves" element={<LeaveApplicationsPage />} />
                   <Route path="welfare" element={<WelfarePage />} />
                   <Route path="whatsapp-templates" element={<WhatsAppSettingsPage />} />
+                  <Route path="whatsapp-broadcast" element={<WhatsAppBroadcastPage />} />
+                  <Route path="backup" element={<BackupCenterPage />} />
                   <Route path="attendance" element={<AttendancePage />} />
                   <Route path="attendance-analytics" element={<AttendanceAnalyticsPage />} />
                   <Route path="exams" element={<ExamsResultsPage initialTab="exams" />} />
                   <Route path="online-exams" element={<OnlineExamsPage />} />
                   <Route path="question-bank" element={<QuestionBankPage />} />
                   <Route path="papers" element={<QuestionPapersManagePage />} />
+                  <Route path="videos" element={<VideoLecturesManagePage />} />
                   <Route path="results" element={<ExamsResultsPage initialTab="results" />} />
                   <Route path="notices" element={<NoticesManagePage />} />
                   <Route path="calendar" element={<CalendarManagePage />} />
@@ -340,6 +355,8 @@ export default function App() {
                   <Route path="online-exams" element={<OnlineExamsPage />} />
                   <Route path="question-bank" element={<QuestionBankPage />} />
                   <Route path="papers" element={<QuestionPapersManagePage />} />
+                  <Route path="videos" element={<VideoLecturesManagePage />} />
+                  <Route path="whatsapp-broadcast" element={<WhatsAppBroadcastPage />} />
                   <Route path="marks" element={<ExamsResultsPage initialTab="marks" />} />
                   <Route path="notices" element={<NoticesManagePage />} />
                   <Route path="calendar" element={<CalendarManagePage />} />
@@ -366,6 +383,7 @@ export default function App() {
                   <Route path="attendance" element={<FamilyAttendancePage />} />
                   <Route path="online-exams" element={<OnlineExamsPage />} />
                   <Route path="papers" element={<QuestionPapersPage authenticated />} />
+                  <Route path="videos" element={<VideoLecturesPage authenticated />} />
                   <Route path="results" element={<FamilyResultsPage />} />
                   <Route path="notices" element={<NoticesManagePage />} />
                   <Route path="calendar" element={<CalendarManagePage />} />
@@ -388,6 +406,7 @@ export default function App() {
                   <Route path="attendance" element={<FamilyAttendancePage />} />
                   <Route path="online-exams" element={<OnlineExamsPage />} />
                   <Route path="papers" element={<QuestionPapersPage authenticated />} />
+                  <Route path="videos" element={<VideoLecturesPage authenticated />} />
                   <Route path="results" element={<FamilyResultsPage />} />
                   <Route path="notices" element={<NoticesManagePage />} />
                   <Route path="calendar" element={<CalendarManagePage />} />

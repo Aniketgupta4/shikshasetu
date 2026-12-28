@@ -92,12 +92,19 @@ export const PublicLayout: React.FC = () => {
         { label: 'Notices', path: '/notices' },
         { label: 'Contact', path: '/contact' },
       ];
-  const displayNav = baseNav.some((n: any) => n.path === '/papers')
+  const withPapers = baseNav.some((n: any) => n.path === '/papers')
     ? baseNav
     : [
         ...baseNav.slice(0, Math.min(5, baseNav.length)),
         { label: 'Papers', labelHi: 'प्रश्न-पत्र', path: '/papers' },
         ...baseNav.slice(Math.min(5, baseNav.length)),
+      ];
+  const displayNav = withPapers.some((n: any) => n.path === '/videos')
+    ? withPapers
+    : [
+        ...withPapers.slice(0, Math.min(6, withPapers.length)),
+        { label: 'Videos', labelHi: 'वीडियो', path: '/videos' },
+        ...withPapers.slice(Math.min(6, withPapers.length)),
       ];
 
   const social = footer?.socialLinks || {};

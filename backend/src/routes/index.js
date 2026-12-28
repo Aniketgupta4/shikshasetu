@@ -45,6 +45,8 @@ import * as opsCtrl from '../controllers/opsController.js';
 import * as qbCtrl from '../controllers/questionBankController.js';
 import * as qpCtrl from '../controllers/questionPaperController.js';
 import * as dhCtrl from '../controllers/deleteHistoryController.js';
+import * as vlCtrl from '../controllers/videoLectureController.js';
+import * as vbCtrl from '../controllers/videoAndBackupController.js';
 import { uploadCmsMedia } from '../config/cmsStorage.js';
 
 const router = Router();
@@ -66,6 +68,8 @@ router.get('/public/students/verify/:token', admissionPublicLimiter, phase1Ctrl.
 router.get('/public/alumni', alumniCtrl.getPublicAlumni);
 router.get('/public/papers', qpCtrl.listPublicPapers);
 router.get('/public/papers/:id/file', qpCtrl.servePublicPaperFile);
+router.get('/public/videos', vlCtrl.listPublicVideos);
+router.post('/public/videos/:id/view', vlCtrl.trackPublicVideoView);
 router.get('/public/admission-window', admSessionCtrl.getPublicAdmissionWindow);
 router.post('/public/admission-alerts', admissionPublicLimiter, admSessionCtrl.subscribeAdmissionAlert);
 router.post('/public/contact', admissionPublicLimiter, pubCtrl.submitContactInquiry);
@@ -146,6 +150,11 @@ router.put('/whatsapp/templates/:eventKey', authenticate, authorize('super_admin
 router.post('/whatsapp/build-link', authenticate, authorize('super_admin', 'teacher'), phase1Ctrl.buildWhatsAppLink);
 router.patch('/whatsapp/logs/:id/opened', authenticate, authorize('super_admin', 'teacher'), phase1Ctrl.markWhatsAppOpened);
 router.get('/whatsapp/logs', authenticate, authorize('super_admin'), phase1Ctrl.listWhatsAppLogs);
+router.post('/whatsapp/broadcast-queue', authenticate, authorize('super_admin', 'teacher'), vbCtrl.buildWhatsAppBroadcastQueue);
+
+// One-Click Full School Backup (Excel Multi-Sheet & JSON)
+router.get('/backup/summary', authenticate, authorize('super_admin'), vbCtrl.getBackupSummary);
+router.get('/backup/download', authenticate, authorize('super_admin'), vbCtrl.downloadFullBackup);
 
 // Phase 2: Timetable Management
 router.get('/timetables', authenticate, phase2Ctrl.getTimetables);
@@ -290,6 +299,12 @@ router.get('/papers/:id/file', authenticate, qpCtrl.serveAuthPaperFile);
 router.post('/papers', authenticate, authorize('super_admin', 'teacher'), qpCtrl.uploadPaperFiles, qpCtrl.createPaper);
 router.put('/papers/:id', authenticate, authorize('super_admin', 'teacher'), qpCtrl.uploadPaperFiles, qpCtrl.updatePaper);
 router.delete('/papers/:id', authenticate, authorize('super_admin', 'teacher'), qpCtrl.deletePaper);
+
+// Video Lectures / Study Channel Hub (YouTube Embeds — Zero Storage Cost)
+router.get('/videos', authenticate, vlCtrl.listVideos);
+router.post('/videos', authenticate, authorize('super_admin', 'teacher'), vlCtrl.createVideo);
+router.put('/videos/:id', authenticate, authorize('super_admin', 'teacher'), vlCtrl.updateVideo);
+router.delete('/videos/:id', authenticate, authorize('super_admin', 'teacher'), vlCtrl.deleteVideo);
 router.get('/online-tests/my-results', authenticate, authorize('student', 'parent'), onlineTestCtrl.listMyPublishedResults);
 router.post('/online-tests', authenticate, authorize('super_admin', 'teacher'), onlineTestCtrl.createOnlineTest);
 router.put('/online-tests/:id', authenticate, authorize('super_admin', 'teacher'), onlineTestCtrl.updateOnlineTest);
