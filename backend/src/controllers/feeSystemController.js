@@ -1,3 +1,4 @@
+import ExcelJS from 'exceljs';
 import PDFDocument from 'pdfkit';
 import {
   AcademicSession,
@@ -12,6 +13,12 @@ import { sendSuccess } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { logAudit } from '../utils/audit.js';
 import { isParentLinkedToStudent } from '../middleware/auth.js';
+
+function startOfDay(d) {
+  const dt = new Date(d);
+  dt.setHours(0, 0, 0, 0);
+  return dt;
+}
 
 function recalcLedger(ledger) {
   ledger.netPayable = Math.max(0, Number(ledger.totalFee || 0) - Number(ledger.discountAmount || 0));
@@ -57,6 +64,113 @@ function recalcLedger(ledger) {
   ledger.status = ledger.balanceAmount <= 0 && ledger.netPayable >= 0 ? 'Paid' : totalPaid > 0 ? 'Partial' : 'Pending';
 }
 
+function enrichLedger(ledgerObj) {
+  const today = startOfDay(new Date());
+  const lateRate = Number(ledgerObj.lateFeePerDay || 0);
+  let maxOverdueDays = 0;
+  let overdueInstallments = 0;
+
+  const installments = (ledgerObj.installments || []).map((inst) => {
+    const due = startOfDay(inst.dueDate);
+    const pendingAmt = Math.max(0, Number(inst.amount || 0) - Number(inst.paidAmount || 0));
+    const isOverdue = pendingAmt > 0 && today > due;
+    const overdueDays = isOverdue ? Math.floor((today - due) / 86400000) : 0;
+    if (isOverdue) {
+      overdueInstallments += 1;
+      if (overdueDays > maxOverdueDays) maxOverdueDays = overdueDays;
+    }
+    return {
+      ...inst,
+      pendingAmount: pendingAmt,
+      isOverdue,
+      overdueDays,
+      lateFee: isOverdue && lateRate > 0 ? overdueDays * lateRate : 0,
+    };
+  });
+
+  const isOverdue = overdueInstallments > 0 && Number(ledgerObj.balanceAmount || 0) > 0;
+  const suggestedLateFee = installments.reduce((s, i) => s + Number(i.lateFee || 0), 0);
+
+  return {
+    ...ledgerObj,
+    installments,
+    isOverdue,
+    overdueDays: maxOverdueDays,
+    overdueInstallments,
+    suggestedLateFee,
+  };
+}
+
+function normalizeHeadsAndInstallments({ feeHeads = [], installments = [] }) {
+  const cleanHeads = (Array.isArray(feeHeads) ? feeHeads : [])
+    .filter((h) => String(h?.name || '').trim() && Number(h?.amount) >= 0)
+    .map((h) => ({ name: String(h.name).trim(), amount: Math.round(Number(h.amount)) }));
+
+  const totalAnnualFee = cleanHeads.reduce((s, h) => s + h.amount, 0);
+  if (cleanHeads.length === 0) {
+    throw new ApiError(400, 'Please add at least one fee head with a name (e.g. Tuition Fee).');
+  }
+  if (totalAnnualFee <= 0) {
+    throw new ApiError(400, 'Total annual fee must be greater than ₹0.');
+  }
+
+  const cleanInstallments = (Array.isArray(installments) ? installments : [])
+    .filter((i) => String(i?.label || '').trim() && i?.dueDate && Number(i?.amount) > 0)
+    .map((i) => ({
+      label: String(i.label).trim(),
+      dueDate: new Date(i.dueDate),
+      amount: Math.round(Number(i.amount)),
+    }));
+
+  if (cleanInstallments.length === 0) {
+    cleanInstallments.push({
+      label: 'Full Annual Fee',
+      dueDate: new Date(Date.now() + 30 * 86400000),
+      amount: totalAnnualFee,
+    });
+  }
+
+  return { cleanHeads, totalAnnualFee, cleanInstallments };
+}
+
+async function syncStructureToLedgers(structure) {
+  const ledgers = await FeeLedger.find({
+    schoolId: structure.schoolId,
+    sessionId: structure.sessionId,
+    classId: structure.classId,
+  });
+
+  let updatedCount = 0;
+  let skippedCount = 0;
+
+  for (const ledger of ledgers) {
+    const paid = Number(ledger.paidAmount || 0);
+    const disc = Number(ledger.discountAmount || 0);
+    // Do not shrink netPayable below what student has already paid
+    if (structure.totalAnnualFee - disc < paid) {
+      skippedCount += 1;
+      continue;
+    }
+
+    ledger.feeStructureId = structure._id;
+    ledger.feeHeads = structure.feeHeads;
+    ledger.totalFee = structure.totalAnnualFee;
+    ledger.lateFeePerDay = Number(structure.lateFeePerDay || 0);
+    ledger.installments = (structure.installments || []).map((i) => ({
+      label: i.label,
+      dueDate: i.dueDate,
+      amount: i.amount,
+      paidAmount: 0,
+      status: 'Pending',
+    }));
+    recalcLedger(ledger);
+    await ledger.save();
+    updatedCount += 1;
+  }
+
+  return { updatedCount, skippedCount, totalLedgers: ledgers.length };
+}
+
 // ============================================================
 // CLASS FEE STRUCTURES
 // ============================================================
@@ -70,11 +184,40 @@ export const listFeeStructures = asyncHandler(async (req, res) => {
     .populate('sessionId', 'name isCurrent')
     .sort({ createdAt: -1 })
     .lean();
-  return sendSuccess(res, items);
+
+  const enriched = await Promise.all(
+    items.map(async (st) => {
+      const cId = st.classId?._id || st.classId;
+      const sId = st.sessionId?._id || st.sessionId;
+      const [studentCount, ledgerCount, paidLedgerCount] = await Promise.all([
+        Student.countDocuments({ schoolId: req.schoolId, classId: cId, status: 'active' }),
+        FeeLedger.countDocuments({ schoolId: req.schoolId, classId: cId, sessionId: sId }),
+        FeeLedger.countDocuments({ schoolId: req.schoolId, classId: cId, sessionId: sId, status: 'Paid' }),
+      ]);
+      return {
+        ...st,
+        studentCount,
+        ledgerCount,
+        paidLedgerCount,
+        installmentsSum: (st.installments || []).reduce((s, i) => s + Number(i.amount || 0), 0),
+      };
+    })
+  );
+
+  return sendSuccess(res, enriched);
 });
 
 export const upsertFeeStructure = asyncHandler(async (req, res) => {
-  const { sessionId, classId, title, feeHeads = [], installments = [], lateFeePerDay = 0, remarks = '' } = req.body;
+  const {
+    sessionId,
+    classId,
+    title,
+    feeHeads = [],
+    installments = [],
+    lateFeePerDay = 0,
+    remarks = '',
+    syncExistingLedgers = false,
+  } = req.body;
   if (!classId) throw new ApiError(400, 'Please select a class.');
 
   let sid = sessionId;
@@ -86,30 +229,17 @@ export const upsertFeeStructure = asyncHandler(async (req, res) => {
     sid = cur._id;
   }
 
-  const cleanHeads = (Array.isArray(feeHeads) ? feeHeads : [])
-    .filter((h) => h?.name && Number(h.amount) >= 0)
-    .map((h) => ({ name: String(h.name).trim(), amount: Number(h.amount) }));
-  const totalAnnualFee = cleanHeads.reduce((s, h) => s + h.amount, 0);
-  if (totalAnnualFee <= 0) throw new ApiError(400, 'Total fee must be greater than 0.');
-
-  const cleanInstallments = (Array.isArray(installments) ? installments : [])
-    .filter((i) => i?.label && i?.dueDate && Number(i.amount) > 0)
-    .map((i) => ({ label: String(i.label).trim(), dueDate: new Date(i.dueDate), amount: Number(i.amount) }));
-
-  if (cleanInstallments.length === 0) {
-    cleanInstallments.push({
-      label: 'Full Annual Fee',
-      dueDate: new Date(Date.now() + 30 * 86400000),
-      amount: totalAnnualFee,
-    });
-  }
+  const { cleanHeads, totalAnnualFee, cleanInstallments } = normalizeHeadsAndInstallments({
+    feeHeads,
+    installments,
+  });
 
   const cls = await ClassModel.findById(classId).select('name').lean();
   const structure = await FeeStructure.findOneAndUpdate(
     { schoolId: req.schoolId, sessionId: sid, classId },
     {
       $set: {
-        title: String(title || `${cls?.name || 'Class'} Fee Structure`).trim(),
+        title: String(title || `${cls?.name || 'Class'} Annual Fee Plan`).trim(),
         feeHeads: cleanHeads,
         totalAnnualFee,
         installments: cleanInstallments,
@@ -123,15 +253,76 @@ export const upsertFeeStructure = asyncHandler(async (req, res) => {
     .populate('classId', 'name')
     .populate('sessionId', 'name');
 
+  let syncResult = null;
+  if (syncExistingLedgers) {
+    syncResult = await syncStructureToLedgers(structure);
+  }
+
   await logAudit({
     req,
     action: 'FEE_STRUCTURE_SAVED',
     entityType: 'FeeStructure',
     entityId: structure._id,
-    details: { title: structure.title, totalAnnualFee, installments: cleanInstallments.length },
+    details: { title: structure.title, totalAnnualFee, installments: cleanInstallments.length, syncResult },
   });
 
-  return sendSuccess(res, structure, 'Fee structure saved.', 201);
+  const msg = syncResult
+    ? `Fee structure saved & synced to ${syncResult.updatedCount} student ledger(s)${syncResult.skippedCount ? ` (${syncResult.skippedCount} skipped because already paid amount exceeds new fee)` : ''}.`
+    : 'Class fee structure saved.';
+
+  return sendSuccess(res, { structure, syncResult }, msg, 201);
+});
+
+export const updateFeeStructure = asyncHandler(async (req, res) => {
+  const existing = await FeeStructure.findOne({ _id: req.params.id, schoolId: req.schoolId });
+  if (!existing) throw new ApiError(404, 'Fee structure not found.');
+
+  const {
+    title,
+    feeHeads = [],
+    installments = [],
+    lateFeePerDay = 0,
+    remarks = '',
+    syncExistingLedgers = false,
+  } = req.body;
+
+  const { cleanHeads, totalAnnualFee, cleanInstallments } = normalizeHeadsAndInstallments({
+    feeHeads,
+    installments,
+  });
+
+  existing.title = String(title || existing.title).trim();
+  existing.feeHeads = cleanHeads;
+  existing.totalAnnualFee = totalAnnualFee;
+  existing.installments = cleanInstallments;
+  existing.lateFeePerDay = Math.max(0, Number(lateFeePerDay || 0));
+  existing.remarks = String(remarks || '').trim();
+  existing.updatedBy = req.user._id;
+  await existing.save();
+
+  let syncResult = null;
+  if (syncExistingLedgers) {
+    syncResult = await syncStructureToLedgers(existing);
+  }
+
+  const populated = await FeeStructure.findById(existing._id)
+    .populate('classId', 'name')
+    .populate('sessionId', 'name')
+    .lean();
+
+  await logAudit({
+    req,
+    action: 'FEE_STRUCTURE_UPDATED',
+    entityType: 'FeeStructure',
+    entityId: existing._id,
+    details: { title: existing.title, totalAnnualFee, syncResult },
+  });
+
+  const msg = syncResult
+    ? `Updated! Synced to ${syncResult.updatedCount} ledger(s)${syncResult.skippedCount ? ` (${syncResult.skippedCount} skipped)` : ''}.`
+    : 'Class fee structure updated.';
+
+  return sendSuccess(res, { structure: populated, syncResult }, msg);
 });
 
 export const deleteFeeStructure = asyncHandler(async (req, res) => {
@@ -180,6 +371,7 @@ export const generateClassLedgers = asyncHandler(async (req, res) => {
       netPayable: structure.totalAnnualFee,
       paidAmount: 0,
       balanceAmount: structure.totalAnnualFee,
+      lateFeePerDay: Number(structure.lateFeePerDay || 0),
       status: 'Pending',
       installments: (structure.installments || []).map((i) => ({
         label: i.label,
@@ -216,22 +408,41 @@ export const listFeeLedgers = asyncHandler(async (req, res) => {
 
   if (req.user.role === 'student') {
     const stu = await Student.findOne({ userId: req.user._id, schoolId: req.schoolId }).select('_id').lean();
-    if (!stu) return sendSuccess(res, { items: [], summary: { totalAssigned: 0, totalCollected: 0, totalPending: 0, paidCount: 0 } });
+    if (!stu) {
+      return sendSuccess(res, {
+        items: [],
+        summary: {
+          totalAssigned: 0,
+          totalCollected: 0,
+          totalPending: 0,
+          totalDiscount: 0,
+          totalOverdueLateFee: 0,
+          paidCount: 0,
+          partialCount: 0,
+          pendingCount: 0,
+          overdueCount: 0,
+        },
+      });
+    }
     filter.studentId = stu._id;
   } else if (req.user.role === 'parent') {
     const kids = await Student.find({
       schoolId: req.schoolId,
       $or: [{ parentUserId: req.user._id }, { _id: { $in: req.parentProfile?.studentIds || [] } }],
-    }).select('_id').lean();
+    })
+      .select('_id')
+      .lean();
     filter.studentId = { $in: kids.map((k) => k._id) };
   } else {
     if (req.query.classId) filter.classId = req.query.classId;
     if (req.query.sectionId) filter.sectionId = req.query.sectionId;
     if (req.query.sessionId) filter.sessionId = req.query.sessionId;
-    if (req.query.status && req.query.status !== 'All') filter.status = req.query.status;
+    if (req.query.status && req.query.status !== 'All' && req.query.status !== 'Overdue') {
+      filter.status = req.query.status;
+    }
   }
 
-  const items = await FeeLedger.find(filter)
+  const rawItems = await FeeLedger.find(filter)
     .populate({
       path: 'studentId',
       select: 'fullName studentId admissionNumber rollNumber fatherName guardianPhone classId sectionId',
@@ -247,26 +458,36 @@ export const listFeeLedgers = asyncHandler(async (req, res) => {
     .limit(500)
     .lean();
 
-  let filtered = items;
+  let items = rawItems.map(enrichLedger);
+
+  if (req.query.status === 'Overdue') {
+    items = items.filter((l) => l.isOverdue);
+  }
+
   if (req.query.search) {
     const q = req.query.search.trim().toLowerCase();
-    filtered = items.filter((l) =>
-      String(l.studentId?.fullName || '').toLowerCase().includes(q) ||
-      String(l.studentId?.studentId || '').toLowerCase().includes(q) ||
-      String(l.studentId?.rollNumber || '').toLowerCase().includes(q)
+    items = items.filter(
+      (l) =>
+        String(l.studentId?.fullName || '').toLowerCase().includes(q) ||
+        String(l.studentId?.studentId || '').toLowerCase().includes(q) ||
+        String(l.studentId?.admissionNumber || '').toLowerCase().includes(q) ||
+        String(l.studentId?.rollNumber || '').toLowerCase().includes(q)
     );
   }
 
   const summary = {
-    totalAssigned: filtered.reduce((s, l) => s + Number(l.netPayable || 0), 0),
-    totalCollected: filtered.reduce((s, l) => s + Number(l.paidAmount || 0), 0),
-    totalPending: filtered.reduce((s, l) => s + Number(l.balanceAmount || 0), 0),
-    paidCount: filtered.filter((l) => l.status === 'Paid').length,
-    partialCount: filtered.filter((l) => l.status === 'Partial').length,
-    pendingCount: filtered.filter((l) => l.status === 'Pending').length,
+    totalAssigned: items.reduce((s, l) => s + Number(l.netPayable || 0), 0),
+    totalCollected: items.reduce((s, l) => s + Number(l.paidAmount || 0), 0),
+    totalPending: items.reduce((s, l) => s + Number(l.balanceAmount || 0), 0),
+    totalDiscount: items.reduce((s, l) => s + Number(l.discountAmount || 0), 0),
+    totalOverdueLateFee: items.reduce((s, l) => s + Number(l.suggestedLateFee || 0), 0),
+    paidCount: items.filter((l) => l.status === 'Paid').length,
+    partialCount: items.filter((l) => l.status === 'Partial').length,
+    pendingCount: items.filter((l) => l.status === 'Pending').length,
+    overdueCount: items.filter((l) => l.isOverdue).length,
   };
 
-  return sendSuccess(res, { items: filtered, summary });
+  return sendSuccess(res, { items, summary });
 });
 
 export const recordInstallmentPayment = asyncHandler(async (req, res) => {
@@ -316,11 +537,82 @@ export const recordInstallmentPayment = asyncHandler(async (req, res) => {
 export const updateLedgerDiscount = asyncHandler(async (req, res) => {
   const ledger = await FeeLedger.findOne({ _id: req.params.id, schoolId: req.schoolId });
   if (!ledger) throw new ApiError(404, 'Fee ledger not found.');
-  ledger.discountAmount = Math.min(ledger.totalFee, Math.max(0, Number(req.body.discountAmount || 0)));
-  if (req.body.remarks !== undefined) ledger.remarks = String(req.body.remarks);
+
+  const paidAlready = (ledger.payments || []).reduce((s, p) => s + Number(p.amount || 0), 0);
+
+  let nextTotal = Number(ledger.totalFee || 0);
+  if (req.body.totalFee !== undefined && req.body.totalFee !== '') {
+    nextTotal = Math.max(0, Math.round(Number(req.body.totalFee)));
+    if (Number.isNaN(nextTotal)) throw new ApiError(400, 'Invalid total fee amount.');
+  }
+
+  let nextDiscount = Number(ledger.discountAmount || 0);
+  if (req.body.discountAmount !== undefined && req.body.discountAmount !== '') {
+    nextDiscount = Math.max(0, Math.round(Number(req.body.discountAmount)));
+    if (Number.isNaN(nextDiscount)) throw new ApiError(400, 'Invalid discount amount.');
+  }
+
+  nextDiscount = Math.min(nextTotal, nextDiscount);
+
+  if (nextTotal - nextDiscount < paidAlready) {
+    throw new ApiError(
+      400,
+      `Net payable (₹${nextTotal - nextDiscount}) cannot be less than already paid amount (₹${paidAlready}).`
+    );
+  }
+
+  // If totalFee changed manually, scale installment amounts proportionally so schedule stays consistent
+  if (nextTotal !== Number(ledger.totalFee || 0) && (ledger.installments || []).length > 0) {
+    const parts = ledger.installments.length;
+    const per = Math.floor(nextTotal / parts);
+    const rem = nextTotal - per * parts;
+    ledger.installments.forEach((inst, idx) => {
+      inst.amount = idx === parts - 1 ? per + rem : per;
+    });
+  }
+
+  ledger.totalFee = nextTotal;
+  ledger.discountAmount = nextDiscount;
+  if (req.body.lateFeePerDay !== undefined) {
+    ledger.lateFeePerDay = Math.max(0, Number(req.body.lateFeePerDay || 0));
+  }
+  if (req.body.remarks !== undefined) ledger.remarks = String(req.body.remarks || '').trim();
+
   recalcLedger(ledger);
   await ledger.save();
-  return sendSuccess(res, ledger, 'Discount updated.');
+
+  await logAudit({
+    req,
+    action: 'FEE_LEDGER_ADJUSTED',
+    entityType: 'FeeLedger',
+    entityId: ledger._id,
+    details: { totalFee: ledger.totalFee, discountAmount: ledger.discountAmount, netPayable: ledger.netPayable, remarks: ledger.remarks },
+  });
+
+  return sendSuccess(res, ledger, 'Student fee & discount updated.');
+});
+
+export const reversePayment = asyncHandler(async (req, res) => {
+  const { id, paymentId } = req.params;
+  const ledger = await FeeLedger.findOne({ _id: id, schoolId: req.schoolId });
+  if (!ledger) throw new ApiError(404, 'Fee ledger not found.');
+
+  const idx = (ledger.payments || []).findIndex((p) => String(p._id) === String(paymentId));
+  if (idx === -1) throw new ApiError(404, 'Payment entry not found.');
+
+  const [removed] = ledger.payments.splice(idx, 1);
+  recalcLedger(ledger);
+  await ledger.save();
+
+  await logAudit({
+    req,
+    action: 'FEE_PAYMENT_REVERSED',
+    entityType: 'FeeLedger',
+    entityId: ledger._id,
+    details: { receiptNumber: removed.receiptNumber, amount: removed.amount },
+  });
+
+  return sendSuccess(res, ledger, `Payment ${removed.receiptNumber} reversed.`);
 });
 
 export const deleteFeeLedger = asyncHandler(async (req, res) => {
@@ -328,6 +620,77 @@ export const deleteFeeLedger = asyncHandler(async (req, res) => {
   if (!ledger) throw new ApiError(404, 'Fee ledger not found.');
   await logAudit({ req, action: 'FEE_LEDGER_DELETED', entityType: 'FeeLedger', entityId: ledger._id });
   return sendSuccess(res, null, 'Fee ledger deleted.');
+});
+
+export const exportFeeReportExcel = asyncHandler(async (req, res) => {
+  const filter = { schoolId: req.schoolId };
+  if (req.query.classId) filter.classId = req.query.classId;
+  if (req.query.sessionId) filter.sessionId = req.query.sessionId;
+  if (req.query.status && req.query.status !== 'All' && req.query.status !== 'Overdue') {
+    filter.status = req.query.status;
+  }
+
+  let items = (
+    await FeeLedger.find(filter)
+      .populate({
+        path: 'studentId',
+        select: 'fullName studentId admissionNumber rollNumber guardianPhone',
+      })
+      .populate('classId', 'name')
+      .populate('sectionId', 'name')
+      .populate('sessionId', 'name')
+      .sort({ classId: 1, createdAt: 1 })
+      .lean()
+  ).map(enrichLedger);
+
+  if (req.query.status === 'Overdue') {
+    items = items.filter((l) => l.isOverdue);
+  }
+
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('Fee Collection Report');
+
+  ws.columns = [
+    { header: 'Student Name', key: 'name', width: 24 },
+    { header: 'Student ID', key: 'sid', width: 16 },
+    { header: 'Roll No', key: 'roll', width: 10 },
+    { header: 'Class / Section', key: 'cls', width: 16 },
+    { header: 'Session', key: 'session', width: 12 },
+    { header: 'Gross Fee (INR)', key: 'totalFee', width: 16 },
+    { header: 'Discount (INR)', key: 'discount', width: 15 },
+    { header: 'Net Payable (INR)', key: 'netPayable', width: 17 },
+    { header: 'Paid (INR)', key: 'paid', width: 14 },
+    { header: 'Balance Due (INR)', key: 'balance', width: 17 },
+    { header: 'Status', key: 'status', width: 12 },
+    { header: 'Overdue Days', key: 'overdueDays', width: 14 },
+    { header: 'Guardian Phone', key: 'phone', width: 16 },
+  ];
+
+  ws.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+  ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F2A4A' } };
+
+  items.forEach((l) => {
+    ws.addRow({
+      name: l.studentId?.fullName || '-',
+      sid: l.studentId?.studentId || '-',
+      roll: l.studentId?.rollNumber || '-',
+      cls: `${l.classId?.name || '-'}${l.sectionId?.name ? ` - ${l.sectionId.name}` : ''}`,
+      session: l.sessionId?.name || '-',
+      totalFee: Number(l.totalFee || 0),
+      discount: Number(l.discountAmount || 0),
+      netPayable: Number(l.netPayable || 0),
+      paid: Number(l.paidAmount || 0),
+      balance: Number(l.balanceAmount || 0),
+      status: l.isOverdue ? `${l.status} (Overdue)` : l.status,
+      overdueDays: l.overdueDays || 0,
+      phone: l.studentId?.guardianPhone || '-',
+    });
+  });
+
+  const buf = await wb.xlsx.writeBuffer();
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="ShikshaSetu_FeeReport_${new Date().toISOString().slice(0, 10)}.xlsx"`);
+  return res.send(Buffer.from(buf));
 });
 
 export const downloadFeeReceiptPdf = asyncHandler(async (req, res) => {
@@ -362,7 +725,7 @@ export const downloadFeeReceiptPdf = asyncHandler(async (req, res) => {
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
 
-    doc.roundedRect(36, 36, 523, 470, 10).lineWidth(1.5).strokeColor('#0F2A4A').stroke();
+    doc.roundedRect(36, 36, 523, 560, 10).lineWidth(1.5).strokeColor('#0F2A4A').stroke();
     doc.rect(36, 36, 523, 72).fill('#0F2A4A');
     doc.rect(36, 106, 523, 5).fill('#EA580C');
     doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(17).text(school?.name || 'ShikshaSetu School', 50, 50, { width: 495, align: 'center' });
@@ -379,6 +742,7 @@ export const downloadFeeReceiptPdf = asyncHandler(async (req, res) => {
       ['Academic Session', ledger.sessionId?.name || '-'],
       ['Installment / Toward', payment.installmentLabel || 'General'],
       ['Payment Mode / Ref', `${payment.paymentMode}${payment.referenceNo ? ` (${payment.referenceNo})` : ''}`],
+      ['Remarks', payment.remarks || '-'],
     ];
     details.forEach(([k, v], i) => {
       doc.rect(56, y, 483, 24).fillAndStroke(i % 2 === 0 ? '#FFFFFF' : '#F8FAFC', '#E2E8F0');
@@ -387,20 +751,37 @@ export const downloadFeeReceiptPdf = asyncHandler(async (req, res) => {
       y += 24;
     });
 
-    y += 18;
-    doc.roundedRect(56, y, 483, 54, 8).fillAndStroke('#ECFDF5', '#10B981');
-    doc.fillColor('#065F46').font('Helvetica-Bold').fontSize(10).text('AMOUNT RECEIVED', 72, y + 12);
-    doc.fontSize(20).text(`INR ${Number(payment.amount).toLocaleString('en-IN')}/-`, 72, y + 26);
-    doc.fontSize(9).fillColor('#0F2A4A').text(
-      `Total Fee: INR ${ledger.netPayable.toLocaleString('en-IN')}  |  Total Paid: INR ${ledger.paidAmount.toLocaleString('en-IN')}  |  Balance Due: INR ${ledger.balanceAmount.toLocaleString('en-IN')}`,
-      255,
-      y + 22,
-      { width: 270, align: 'right' }
+    if ((ledger.feeHeads || []).length > 0) {
+      y += 12;
+      doc.fillColor('#0F2A4A').font('Helvetica-Bold').fontSize(9).text('CLASS FEE BREAKDOWN (ANNUAL)', 56, y);
+      y += 14;
+      ledger.feeHeads.forEach((h, i) => {
+        doc.rect(56, y, 483, 20).fillAndStroke(i % 2 === 0 ? '#F8FAFC' : '#FFFFFF', '#E2E8F0');
+        doc.fillColor('#334155').font('Helvetica').fontSize(8.5).text(h.name, 68, y + 5, { width: 320 });
+        doc.fillColor('#0F172A').font('Helvetica-Bold').fontSize(8.5).text(`INR ${Number(h.amount || 0).toLocaleString('en-IN')}`, 395, y + 5, { width: 132, align: 'right' });
+        y += 20;
+      });
+    }
+
+    y += 16;
+    doc.roundedRect(56, y, 483, 62, 8).fillAndStroke('#ECFDF5', '#10B981');
+    doc.fillColor('#065F46').font('Helvetica-Bold').fontSize(9.5).text('AMOUNT RECEIVED', 72, y + 12);
+    doc.fontSize(20).text(`INR ${Number(payment.amount).toLocaleString('en-IN')}/-`, 72, y + 28);
+    doc.fontSize(8.5).fillColor('#0F2A4A').text(
+      `Gross Fee: INR ${Number(ledger.totalFee || 0).toLocaleString('en-IN')}  |  Discount: INR ${Number(ledger.discountAmount || 0).toLocaleString('en-IN')}\nNet Payable: INR ${Number(ledger.netPayable).toLocaleString('en-IN')}  |  Paid: INR ${Number(ledger.paidAmount).toLocaleString('en-IN')}\nBalance Due: INR ${Number(ledger.balanceAmount).toLocaleString('en-IN')}`,
+      250,
+      y + 13,
+      { width: 275, align: 'right', lineGap: 3 }
     );
 
     y += 88;
     doc.moveTo(380, y + 24).lineTo(525, y + 24).lineWidth(0.7).strokeColor('#64748B').stroke();
-    doc.fillColor('#0F2A4A').font('Helvetica-Bold').fontSize(8.5).text('Authorized Signatory / Cashier', 380, y + 28, { width: 145, align: 'center' });
+    doc.fillColor('#0F2A4A').font('Helvetica-Bold').fontSize(8.5).text(
+      payment.recordedByName ? `Cashier: ${payment.recordedByName}` : 'Authorized Signatory / Cashier',
+      370,
+      y + 28,
+      { width: 165, align: 'center' }
+    );
     doc.fillColor('#64748B').font('Helvetica').fontSize(8).text('Computer-generated receipt via ShikshaSetu Portal.', 56, y + 28);
 
     doc.end();

@@ -285,11 +285,14 @@ router.delete('/library/issues/:id', authenticate, authorize('super_admin', 'lib
 // Full Fees Structure & Installment Payment System (STRICT: Super Admin + Dedicated Accountant ID ONLY)
 router.get('/fee-system/structures', authenticate, authorize('super_admin', 'accountant'), feeSysCtrl.listFeeStructures);
 router.post('/fee-system/structures', authenticate, authorize('super_admin', 'accountant'), feeSysCtrl.upsertFeeStructure);
+router.put('/fee-system/structures/:id', authenticate, authorize('super_admin', 'accountant'), feeSysCtrl.updateFeeStructure);
 router.delete('/fee-system/structures/:id', authenticate, authorize('super_admin', 'accountant'), feeSysCtrl.deleteFeeStructure);
 router.post('/fee-system/structures/:id/generate-ledgers', authenticate, authorize('super_admin', 'accountant'), feeSysCtrl.generateClassLedgers);
 router.get('/fee-system/ledgers', authenticate, authorize('super_admin', 'accountant', 'student', 'parent'), feeSysCtrl.listFeeLedgers);
+router.get('/fee-system/export-excel', authenticate, authorize('super_admin', 'accountant'), feeSysCtrl.exportFeeReportExcel);
 router.post('/fee-system/ledgers/:id/pay', authenticate, authorize('super_admin', 'accountant'), feeSysCtrl.recordInstallmentPayment);
 router.patch('/fee-system/ledgers/:id/discount', authenticate, authorize('super_admin', 'accountant'), feeSysCtrl.updateLedgerDiscount);
+router.delete('/fee-system/ledgers/:id/payments/:paymentId', authenticate, authorize('super_admin', 'accountant'), feeSysCtrl.reversePayment);
 router.delete('/fee-system/ledgers/:id', authenticate, authorize('super_admin', 'accountant'), feeSysCtrl.deleteFeeLedger);
 router.get('/fee-system/ledgers/:id/receipt/:paymentId/pdf', authenticate, authorize('super_admin', 'accountant', 'student', 'parent'), feeSysCtrl.downloadFeeReceiptPdf);
 
