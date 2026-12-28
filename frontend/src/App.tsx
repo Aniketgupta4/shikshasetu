@@ -65,6 +65,9 @@ import { WhatsAppBroadcastPage } from './pages/shared/WhatsAppBroadcastPage';
 import { BackupCenterPage } from './pages/admin/BackupCenterPage';
 import { LibraryPage } from './pages/shared/LibraryPage';
 import { FeesManagementPage } from './pages/shared/FeesManagementPage';
+import { StaffPayrollPage } from './pages/shared/StaffPayrollPage';
+import { CashbookPage } from './pages/shared/CashbookPage';
+import { PromotionWizardPage } from './pages/admin/PromotionWizardPage';
 import { StaffAccountsPage } from './pages/admin/StaffAccountsPage';
 import { StudentsPage } from './pages/admin/StudentsPage';
 import { TeachersPage } from './pages/admin/TeachersPage';
@@ -178,6 +181,9 @@ const adminNav: NavItem[] = [
   { to: '/admin/welfare', label: 'Welfare & Distribution', icon: <Award className="w-4 h-4" /> },
   { to: '/admin/library', label: 'Library Management', icon: <BookOpenCheck className="w-4 h-4" /> },
   { to: '/admin/fees', label: 'Fees & Installments', icon: <FileSpreadsheet className="w-4 h-4" /> },
+  { to: '/admin/staff-payroll', label: 'Staff & Payroll', icon: <GraduationCap className="w-4 h-4" /> },
+  { to: '/admin/cashbook', label: 'Cashbook / Balance Sheet', icon: <BarChart3 className="w-4 h-4" /> },
+  { to: '/admin/promotions', label: 'Year-End Promotions', icon: <Award className="w-4 h-4" /> },
   { to: '/admin/staff-accounts', label: 'Staff Logins', icon: <ShieldCheck className="w-4 h-4" /> },
   { to: '/admin/whatsapp-templates', label: 'WhatsApp Templates', icon: <ClipboardList className="w-4 h-4" /> },
   { to: '/admin/whatsapp-broadcast', label: 'WhatsApp Broadcast', icon: <Bell className="w-4 h-4" /> },
@@ -286,6 +292,8 @@ const libraryNav: NavItem[] = [
 
 const feesNav: NavItem[] = [
   { to: '/fees-portal', label: 'Fees & Installments', icon: <FileSpreadsheet className="w-4 h-4" />, end: true },
+  { to: '/fees-portal/staff-payroll', label: 'Staff & Payroll', icon: <GraduationCap className="w-4 h-4" /> },
+  { to: '/fees-portal/cashbook', label: 'Cashbook / Balance Sheet', icon: <BarChart3 className="w-4 h-4" /> },
 ];
 
 export default function App() {
@@ -361,6 +369,9 @@ export default function App() {
                   <Route path="welfare" element={<WelfarePage />} />
                   <Route path="library" element={<LibraryPage />} />
                   <Route path="fees" element={<FeesManagementPage />} />
+                  <Route path="staff-payroll" element={<StaffPayrollPage />} />
+                  <Route path="cashbook" element={<CashbookPage />} />
+                  <Route path="promotions" element={<PromotionWizardPage />} />
                   <Route path="staff-accounts" element={<StaffAccountsPage />} />
                   <Route path="whatsapp-templates" element={<WhatsAppSettingsPage />} />
                   <Route path="whatsapp-broadcast" element={<WhatsAppBroadcastPage />} />
@@ -486,6 +497,8 @@ export default function App() {
                   }
                 >
                   <Route index element={<FeesManagementPage />} />
+                  <Route path="staff-payroll" element={<StaffPayrollPage />} />
+                  <Route path="cashbook" element={<CashbookPage />} />
                 </Route>
 
                 <Route path="*" element={<Navigate to="/" replace />} />

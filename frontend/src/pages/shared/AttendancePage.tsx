@@ -1,9 +1,10 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { CheckCheck, XCircle, Edit3, CalendarCheck } from 'lucide-react';
+import { CheckCheck, XCircle, Edit3, CalendarCheck, QrCode } from 'lucide-react';
 import { api, getApiError } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/ui/Toast';
 import { Button, Card, PageHeader, StatusBadge, Modal, Field, inputCls, EmptyState } from '../../components/ui';
+import { QrAttendanceModal } from '../../components/attendance/QrAttendanceModal';
 import { todayISO } from '../../utils/format';
 
 export const AttendancePage: React.FC = () => {
@@ -31,6 +32,7 @@ export const AttendancePage: React.FC = () => {
   const [editRecord, setEditRecord] = useState<any | null>(null);
   const [editStatus, setEditStatus] = useState<'Present' | 'Absent' | 'Leave'>('Present');
   const [editReason, setEditReason] = useState('');
+  const [qrOpen, setQrOpen] = useState(false);
 
   useEffect(() => {
     if (isTeacher) {
@@ -157,7 +159,12 @@ export const AttendancePage: React.FC = () => {
     <div className="space-y-5">
       <PageHeader
         title="Daily & Period-Wise Attendance"
-        subtitle="Switch between Daily Homeroom Attendance or Subject / Period Attendance with duplicate prevention, holiday awareness & audited corrections"
+        subtitle="Switch between Daily Homeroom Attendance, Subject/Period Attendance, or instant Mobile QR ID Card scanning"
+        actions={
+          <Button size="sm" onClick={() => setQrOpen(true)}>
+            <QrCode className="w-4 h-4" /> Scan QR Attendance
+          </Button>
+        }
       />
 
       <Card className="p-4">
@@ -324,6 +331,14 @@ export const AttendancePage: React.FC = () => {
           </form>
         )}
       </Modal>
+
+      <QrAttendanceModal
+        open={qrOpen}
+        onClose={() => setQrOpen(false)}
+        date={selectedDate}
+        subjectId={selectedSubject || undefined}
+        onMarked={loadRosterAndExisting}
+      />
     </div>
   );
 };

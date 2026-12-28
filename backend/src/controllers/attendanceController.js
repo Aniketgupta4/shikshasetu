@@ -358,3 +358,94 @@ export const getAttendanceAnalytics = asyncHandler(async (req, res) => {
     holidaysExcludedCount: holidaySet.size,
   });
 });
+
+export const markQrAttendance = asyncHandler(async (req, res) => {
+  const { qrValue, date, subjectId = null, status = 'Present' } = req.body;
+  const raw = String(qrValue || '').trim();
+  if (!raw) throw new ApiError(400, 'Empty QR code / Student ID.');
+
+  // Extract token if scanned value is a full verification URL
+  let token = raw;
+  if (raw.includes('studentToken=')) {
+    try {
+      const u = new URL(raw);
+      token = u.searchParams.get('studentToken') || raw;
+    } catch {
+      token = raw.split('studentToken=')[1]?.split('&')[0] || raw;
+    }
+  }
+
+  const student = await Student.findOne({
+    schoolId: req.schoolId,
+    status: 'active',
+    $or: [{ verificationToken: token }, { studentId: raw.toUpperCase() }],
+  })
+    .populate('classId', 'name')
+    .populate('sectionId', 'name')
+    .lean();
+
+  if (!student) {
+    throw new ApiError(404, 'No active student found for this QR code / Student ID.');
+  }
+
+  const cId = student.classId?._id || student.classId;
+  const secId = student.sectionId?._id || student.sectionId;
+
+  if (req.user.role === 'teacher' && !teacherHasSectionAccess(req.teacherProfile, cId, secId)) {
+    throw new ApiError(
+      403,
+      `${student.fullName} belongs to ${student.classId?.name || ''} - ${student.sectionId?.name || ''}, which is not assigned to you.`
+    );
+  }
+
+  const attDate = date || new Date().toISOString().slice(0, 10);
+  const holidays = await getHolidayDates(req.schoolId, attDate, attDate);
+  if (holidays.has(attDate)) {
+    throw new ApiError(400, `${attDate} is marked as a school holiday.`);
+  }
+
+  const existing = await Attendance.findOne({
+    schoolId: req.schoolId,
+    classId: cId,
+    sectionId: secId,
+    subjectId: subjectId || null,
+    studentId: student._id,
+    date: attDate,
+  }).lean();
+
+  if (existing) {
+    return sendSuccess(
+      res,
+      { alreadyMarked: true, student, status: existing.status, date: attDate },
+      `${student.fullName} is already marked ${existing.status} for ${attDate}.`
+    );
+  }
+
+  const finalStatus = ['Present', 'Absent', 'Leave'].includes(status) ? status : 'Present';
+  await Attendance.create({
+    schoolId: req.schoolId,
+    sessionId: student.sessionId,
+    classId: cId,
+    sectionId: secId,
+    subjectId: subjectId || null,
+    studentId: student._id,
+    date: attDate,
+    status: finalStatus,
+    remarks: 'Marked via QR ID Scanner',
+    markedBy: req.user._id,
+  });
+
+  await logAudit({
+    req,
+    action: 'ATTENDANCE_QR_MARKED',
+    entityType: 'Attendance',
+    details: { studentId: student.studentId, studentName: student.fullName, date: attDate, status: finalStatus },
+  });
+
+  return sendSuccess(
+    res,
+    { alreadyMarked: false, student, status: finalStatus, date: attDate },
+    `✓ ${student.fullName} (${student.classId?.name || ''}-${student.sectionId?.name || ''}) marked ${finalStatus}!`,
+    201
+  );
+});

@@ -50,6 +50,9 @@ import * as vbCtrl from '../controllers/videoAndBackupController.js';
 import * as libCtrl from '../controllers/libraryController.js';
 import * as feeSysCtrl from '../controllers/feeSystemController.js';
 import * as staffAccCtrl from '../controllers/staffAccountController.js';
+import * as payrollCtrl from '../controllers/staffPayrollController.js';
+import * as cashbookCtrl from '../controllers/cashbookController.js';
+import * as promoCtrl from '../controllers/promotionController.js';
 import { uploadCmsMedia } from '../config/cmsStorage.js';
 
 const router = Router();
@@ -215,6 +218,7 @@ router.delete('/documents/:id', authenticate, authorize('super_admin'), docCtrl.
 
 // Attendance
 router.post('/attendance', authenticate, authorize('super_admin', 'teacher'), validate(attendanceMarkSchema), attCtrl.markAttendance);
+router.post('/attendance/qr-mark', authenticate, authorize('super_admin', 'teacher'), attCtrl.markQrAttendance);
 router.patch('/attendance/:id', authenticate, authorize('super_admin', 'teacher'), validate(attendanceEditSchema), attCtrl.editAttendance);
 router.get('/attendance/low-attendance', authenticate, authorize('super_admin', 'teacher'), opsCtrl.getLowAttendanceAlerts);
 router.get('/attendance', authenticate, attCtrl.getAttendanceRecords);
@@ -297,6 +301,31 @@ router.patch('/fee-system/ledgers/:id/discount', authenticate, authorize('super_
 router.delete('/fee-system/ledgers/:id/payments/:paymentId', authenticate, authorize('super_admin', 'accountant'), feeSysCtrl.reversePayment);
 router.delete('/fee-system/ledgers/:id', authenticate, authorize('super_admin', 'accountant'), feeSysCtrl.deleteFeeLedger);
 router.get('/fee-system/ledgers/:id/receipt/:paymentId/pdf', authenticate, authorize('super_admin', 'accountant', 'student', 'parent'), feeSysCtrl.downloadFeeReceiptPdf);
+
+// Staff Attendance & Monthly Salary / Payroll (Super Admin + Accountant)
+router.get('/staff-payroll/staff', authenticate, authorize('super_admin', 'accountant'), payrollCtrl.listStaffMembers);
+router.patch('/staff-payroll/staff/:id', authenticate, authorize('super_admin', 'accountant'), payrollCtrl.updateStaffSalaryProfile);
+router.get('/staff-payroll/attendance', authenticate, authorize('super_admin', 'accountant'), payrollCtrl.getStaffAttendance);
+router.post('/staff-payroll/attendance', authenticate, authorize('super_admin', 'accountant'), payrollCtrl.markStaffAttendance);
+router.get('/staff-payroll/payroll', authenticate, authorize('super_admin', 'accountant'), payrollCtrl.listPayroll);
+router.post('/staff-payroll/payroll/generate', authenticate, authorize('super_admin', 'accountant'), payrollCtrl.generateMonthlyPayroll);
+router.patch('/staff-payroll/payroll/:id', authenticate, authorize('super_admin', 'accountant'), payrollCtrl.updatePayrollItem);
+router.patch('/staff-payroll/payroll/:id/pay', authenticate, authorize('super_admin', 'accountant'), payrollCtrl.markPayrollPaid);
+router.delete('/staff-payroll/payroll/:id', authenticate, authorize('super_admin', 'accountant'), payrollCtrl.deletePayrollItem);
+router.get('/staff-payroll/payroll/:id/slip-pdf', authenticate, authorize('super_admin', 'accountant'), payrollCtrl.downloadSalarySlipPdf);
+
+// School Expenses & Income Cashbook / Balance Sheet (Super Admin + Accountant)
+router.get('/cashbook', authenticate, authorize('super_admin', 'accountant'), cashbookCtrl.getCashbookSummary);
+router.post('/cashbook', authenticate, authorize('super_admin', 'accountant'), cashbookCtrl.createCashbookEntry);
+router.delete('/cashbook/:id', authenticate, authorize('super_admin', 'accountant'), cashbookCtrl.deleteCashbookEntry);
+router.get('/cashbook/export-excel', authenticate, authorize('super_admin', 'accountant'), cashbookCtrl.exportCashbookExcel);
+router.get('/cashbook/export-pdf', authenticate, authorize('super_admin', 'accountant'), cashbookCtrl.exportCashbookPdf);
+
+// Auto Year-End Student Promotion Wizard with Rollback (Super Admin ONLY)
+router.get('/promotions/preview', authenticate, authorize('super_admin'), promoCtrl.previewPromotion);
+router.post('/promotions/execute', authenticate, authorize('super_admin'), promoCtrl.executePromotion);
+router.get('/promotions/batches', authenticate, authorize('super_admin'), promoCtrl.listPromotionBatches);
+router.post('/promotions/batches/:id/rollback', authenticate, authorize('super_admin'), promoCtrl.rollbackPromotionBatch);
 
 // Optional Fee Module (Legacy)
 router.get('/fees', authenticate, authorize('super_admin'), feeCtrl.listFees);

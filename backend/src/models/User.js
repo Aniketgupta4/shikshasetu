@@ -15,6 +15,8 @@ const userSchema = new mongoose.Schema(
       index: true,
     },
     isActive: { type: Boolean, default: true },
+    monthlySalary: { type: Number, default: 0, min: 0 },
+    designation: { type: String, default: '', trim: true },
     lastLoginAt: { type: Date },
     preferredLanguage: { type: String, enum: ['en', 'hi'], default: 'en' },
     refreshTokenHashes: {

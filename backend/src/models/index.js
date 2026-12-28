@@ -56,3 +56,7 @@ export { default as LibraryBook } from './LibraryBook.js';
 export { default as LibraryIssue } from './LibraryIssue.js';
 export { default as FeeStructure } from './FeeStructure.js';
 export { default as FeeLedger } from './FeeLedger.js';
+export { default as StaffAttendance } from './StaffAttendance.js';
+export { default as StaffPayroll } from './StaffPayroll.js';
+export { default as CashbookEntry } from './CashbookEntry.js';
+export { default as PromotionBatch } from './PromotionBatch.js';
