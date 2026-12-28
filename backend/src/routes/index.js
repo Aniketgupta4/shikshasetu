@@ -267,6 +267,8 @@ router.delete('/staff-accounts/:id', authenticate, authorize('super_admin'), sta
 
 // Full Library Management System (STRICT: Super Admin + Dedicated Librarian ID ONLY)
 router.get('/library/overview', authenticate, authorize('super_admin', 'librarian'), libCtrl.getLibraryOverview);
+router.get('/library/policy', authenticate, authorize('super_admin', 'librarian', 'student', 'parent'), libCtrl.getLibraryPolicy);
+router.put('/library/policy', authenticate, authorize('super_admin', 'librarian'), libCtrl.updateLibraryPolicy);
 router.get('/library/students-lookup', authenticate, authorize('super_admin', 'librarian'), libCtrl.lookupStudentsForLibrary);
 router.get('/library/books', authenticate, authorize('super_admin', 'librarian', 'student', 'parent'), libCtrl.listBooks);
 router.post('/library/books', authenticate, authorize('super_admin', 'librarian'), libCtrl.createBook);
@@ -274,7 +276,10 @@ router.put('/library/books/:id', authenticate, authorize('super_admin', 'librari
 router.delete('/library/books/:id', authenticate, authorize('super_admin', 'librarian'), libCtrl.deleteBook);
 router.get('/library/issues', authenticate, authorize('super_admin', 'librarian', 'student', 'parent'), libCtrl.listIssues);
 router.post('/library/issues', authenticate, authorize('super_admin', 'librarian'), libCtrl.issueBook);
+router.patch('/library/issues/:id/renew', authenticate, authorize('super_admin', 'librarian'), libCtrl.renewIssue);
 router.patch('/library/issues/:id/return', authenticate, authorize('super_admin', 'librarian'), libCtrl.returnBook);
+router.patch('/library/issues/:id/pay-fine', authenticate, authorize('super_admin', 'librarian'), libCtrl.markFinePaid);
+router.get('/library/issues/:id/slip-pdf', authenticate, authorize('super_admin', 'librarian'), libCtrl.downloadLibrarySlipPdf);
 router.delete('/library/issues/:id', authenticate, authorize('super_admin', 'librarian'), libCtrl.deleteIssueRecord);
 
 // Full Fees Structure & Installment Payment System (STRICT: Super Admin + Dedicated Accountant ID ONLY)

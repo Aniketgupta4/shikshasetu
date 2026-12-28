@@ -56,6 +56,13 @@ const schoolSchema = new mongoose.Schema(
       admissionsOpen: { type: Boolean, default: true },
       lowAttendanceThreshold: { type: Number, default: 75, min: 0, max: 100 },
       passingPercentage: { type: Number, default: 33, min: 0, max: 100 },
+      libraryPolicy: {
+        defaultBorrowDays: { type: Number, default: 14, min: 1, max: 180 },
+        penaltyPerDay: { type: Number, default: 5, min: 0 },
+        graceDays: { type: Number, default: 0, min: 0, max: 30 },
+        maxBooksPerStudent: { type: Number, default: 3, min: 1, max: 20 },
+        maxPenaltyCap: { type: Number, default: 500, min: 0 },
+      },
       requiredDocuments: {
         type: [
           {
