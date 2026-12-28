@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { Plus, Search, Download, Eye, FileDown, KeyRound, Copy, Upload, CreditCard } from 'lucide-react';
+import { Plus, Search, Download, Eye, FileDown, KeyRound, Copy, Upload, CreditCard, Trash2 } from 'lucide-react';
 import { api, getApiError } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/ui/Toast';
@@ -113,6 +113,18 @@ export const StudentsPage: React.FC = () => {
     try {
       const { data } = await api.get(`/students/${id}`);
       setDetail(data.data);
+    } catch (err) {
+      toast.error(getApiError(err));
+    }
+  };
+
+  const handleDeleteStudent = async (s: any) => {
+    if (!confirm(`Delete student "${s.fullName}" (${s.studentId}) and all linked documents permanently?`)) return;
+    try {
+      await api.delete(`/students/${s._id}`);
+      toast.success('Student record deleted.');
+      if (detail?.student?._id === s._id) setDetail(null);
+      load();
     } catch (err) {
       toast.error(getApiError(err));
     }
@@ -260,9 +272,16 @@ export const StudentsPage: React.FC = () => {
                     <td>{s.guardianPhone}</td>
                     <td><StatusBadge status={s.status} /></td>
                     <td>
-                      <Button size="sm" variant="outline" onClick={() => openProfile(s._id)}>
-                        <Eye className="w-3.5 h-3.5" /> View
-                      </Button>
+                      <div className="flex items-center gap-1.5">
+                        <Button size="sm" variant="outline" onClick={() => openProfile(s._id)}>
+                          <Eye className="w-3.5 h-3.5" /> View
+                        </Button>
+                        {isAdmin && (
+                          <Button size="sm" variant="danger" onClick={() => handleDeleteStudent(s)} title="Delete student">
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}

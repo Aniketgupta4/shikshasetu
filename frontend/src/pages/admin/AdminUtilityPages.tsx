@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { FileDown, Download, Plus, CheckCircle2, ShieldCheck } from 'lucide-react';
+import { FileDown, Download, Plus, CheckCircle2, ShieldCheck, Trash2, History } from 'lucide-react';
 import { api, getApiError } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/ui/Toast';
 import { Button, Card, PageHeader, StatusBadge, Modal, Field, inputCls, EmptyState, Pagination } from '../../components/ui';
+import { HistoryModal, useClientPagination } from '../../components/ui/DataExtras';
 import { formatDate, formatDateTime, downloadProtectedFile } from '../../utils/format';
 
 export const TransferCertificatesPage: React.FC = () => {
@@ -13,7 +14,18 @@ export const TransferCertificatesPage: React.FC = () => {
   const [tcs, setTcs] = useState<any[]>([]);
   const [students, setStudents] = useState<any[]>([]);
   const [open, setOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const tcPage = useClientPagination(tcs, 10);
   const [form, setForm] = useState({ studentId: '', reasonForLeaving: '', conduct: 'Good', promotionStatus: 'Qualified for promotion' });
+
+  const handleDeleteTc = async (id: string) => {
+    if (!confirm('Delete this Transfer Certificate record permanently?')) return;
+    try {
+      await api.delete(`/tcs/${id}`);
+      toast.success('TC deleted.');
+      load();
+    } catch (err) { toast.error(getApiError(err)); }
+  };
 
   const load = async () => {
     const { data } = await api.get('/tcs');
@@ -47,7 +59,14 @@ export const TransferCertificatesPage: React.FC = () => {
       <PageHeader
         title="Transfer Certificate (TC) Management"
         subtitle="Approve requests, generate unique TC numbers, and issue official PDF certificates"
-        actions={isAdmin && <Button size="sm" onClick={() => setOpen(true)}><Plus className="w-4 h-4" /> New TC Request</Button>}
+        actions={
+          isAdmin && (
+            <div className="flex items-center gap-2">
+              <Button size="sm" variant="outline" onClick={() => setHistoryOpen(true)}><History className="w-4 h-4" /> History</Button>
+              <Button size="sm" onClick={() => setOpen(true)}><Plus className="w-4 h-4" /> New TC Request</Button>
+            </div>
+          )
+        }
       />
       <Card className="overflow-hidden">
         {tcs.length === 0 ? <EmptyState title="No transfer certificates yet" /> : (
@@ -55,7 +74,7 @@ export const TransferCertificatesPage: React.FC = () => {
             <table className="ss-table">
               <thead><tr><th>TC Number</th><th>Student</th><th>Reason</th><th>Issue Date</th><th>Status</th><th>Actions</th></tr></thead>
               <tbody>
-                {tcs.map((tc) => (
+                {tcPage.pageItems.map((tc) => (
                   <tr key={tc._id}>
                     <td className="font-mono text-xs font-bold text-navy-900">{tc.tcNumber}</td>
                     <td><p className="font-semibold">{tc.studentId?.fullName}</p><p className="text-[11px] text-slate-500">{tc.studentId?.studentId} • {tc.lastClassStudied}</p></td>
@@ -75,6 +94,11 @@ export const TransferCertificatesPage: React.FC = () => {
                             <FileDown className="w-3.5 h-3.5" /> PDF
                           </Button>
                         )}
+                        {isAdmin && (
+                          <Button size="sm" variant="danger" onClick={() => handleDeleteTc(tc._id)}>
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -83,7 +107,9 @@ export const TransferCertificatesPage: React.FC = () => {
             </table>
           </div>
         )}
+        <Pagination page={tcPage.page} totalPages={tcPage.totalPages} total={tcPage.total} onPageChange={tcPage.setPage} />
       </Card>
+      <HistoryModal open={historyOpen} onClose={() => setHistoryOpen(false)} entityType="TransferCertificate" title="Transfer Certificate History" />
 
       <Modal open={open} onClose={() => setOpen(false)} title="Create Transfer Certificate Request" maxWidthClass="max-w-lg">
         <form onSubmit={handleRequest} className="space-y-4">

@@ -11,12 +11,14 @@ import {
   ExternalLink,
   KeyRound,
   FileText,
+  History,
 } from 'lucide-react';
 import { api, getApiError } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { useToast } from '../../components/ui/Toast';
-import { Button, Card, PageHeader, Modal, Field, inputCls, EmptyState } from '../../components/ui';
+import { Button, Card, PageHeader, Modal, Field, Pagination, inputCls, EmptyState } from '../../components/ui';
+import { HistoryModal, useClientPagination } from '../../components/ui/DataExtras';
 
 const CATEGORIES = ['PYQ', 'Model Paper', 'Pre-Board', 'Half-Yearly', 'Blueprint', 'Marking Scheme', 'Other'];
 
@@ -36,6 +38,8 @@ export const QuestionPapersManagePage: React.FC = () => {
   const [filterCategory, setFilterCategory] = useState('All');
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const paperPage = useClientPagination(papers, 12);
   const [editItem, setEditItem] = useState<any | null>(null);
   const [saving, setSaving] = useState(false);
   const [paperFile, setPaperFile] = useState<File | null>(null);
@@ -209,6 +213,11 @@ export const QuestionPapersManagePage: React.FC = () => {
         }
         actions={
           <>
+            {isAdmin && (
+              <Button size="sm" variant="outline" onClick={() => setHistoryOpen(true)}>
+                <History className="w-3.5 h-3.5" /> {hi ? 'इतिहास' : 'History'}
+              </Button>
+            )}
             <Link to="/papers" target="_blank">
               <Button size="sm" variant="outline">
                 <ExternalLink className="w-3.5 h-3.5" /> {hi ? 'लाइव पेज देखें' : 'View Public Hub'}
@@ -257,7 +266,7 @@ export const QuestionPapersManagePage: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {papers.map((p) => {
+                {paperPage.pageItems.map((p) => {
                   const canEdit = isAdmin || String(p.uploadedBy) === String(user?._id);
                   return (
                     <tr key={p._id}>
@@ -339,7 +348,9 @@ export const QuestionPapersManagePage: React.FC = () => {
             </table>
           </div>
         )}
+        <Pagination page={paperPage.page} totalPages={paperPage.totalPages} total={paperPage.total} onPageChange={paperPage.setPage} />
       </Card>
+      <HistoryModal open={historyOpen} onClose={() => setHistoryOpen(false)} entityType="QuestionPaper" title={hi ? 'प्रश्न-पत्र इतिहास' : 'Question Papers History'} />
 
       <Modal
         open={modalOpen}

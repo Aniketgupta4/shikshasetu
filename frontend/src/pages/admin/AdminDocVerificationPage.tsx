@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Eye, CheckCircle2, XCircle, ExternalLink, Search, RefreshCw } from 'lucide-react';
+import { Eye, CheckCircle2, XCircle, ExternalLink, Search, RefreshCw, Trash2, History } from 'lucide-react';
 import { api, getApiError } from '../../services/api';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { useToast } from '../../components/ui/Toast';
-import { Card, PageHeader, StatusBadge, Button, EmptyState, Modal, Field, inputCls } from '../../components/ui';
+import { Card, PageHeader, StatusBadge, Button, EmptyState, Modal, Field, Pagination, inputCls } from '../../components/ui';
+import { HistoryModal, useClientPagination } from '../../components/ui/DataExtras';
 import { DocumentPreviewModal } from '../../components/ui/DocumentPreviewModal';
 import { formatDate } from '../../utils/format';
 
@@ -39,6 +40,18 @@ export const AdminDocVerificationPage: React.FC = () => {
   const [rejectTarget, setRejectTarget] = useState<any | null>(null);
   const [remarks, setRemarks] = useState('');
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+
+  const handleDeleteDoc = async (id: string) => {
+    if (!confirm(hi ? 'इस दस्तावेज़ को स्थायी रूप से हटाएँ?' : 'Delete this document permanently?')) return;
+    try {
+      await api.delete(`/documents/${id}`);
+      toast.success(hi ? 'दस्तावेज़ हटा दिया गया।' : 'Document deleted.');
+      await load();
+    } catch (err) {
+      toast.error(getApiError(err));
+    }
+  };
 
   const load = async () => {
     setLoading(true);
@@ -79,6 +92,8 @@ export const AdminDocVerificationPage: React.FC = () => {
       );
     });
   }, [docs, statusFilter, search]);
+
+  const docPage = useClientPagination(filtered, 12);
 
   const verify = async (id: string, status: 'Verified' | 'Rejected', verificationRemarks = '') => {
     setSavingId(id);
@@ -122,6 +137,10 @@ export const AdminDocVerificationPage: React.FC = () => {
         }
         actions={
           <div className="flex items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => setHistoryOpen(true)}>
+              <History className="w-3.5 h-3.5" />
+              {hi ? 'इतिहास' : 'History'}
+            </Button>
             <Button size="sm" variant="outline" onClick={load}>
               <RefreshCw className="w-3.5 h-3.5" />
               {hi ? 'रिफ्रेश' : 'Refresh'}
@@ -194,7 +213,7 @@ export const AdminDocVerificationPage: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((d) => {
+                {docPage.pageItems.map((d) => {
                   const app = d.admissionApplicationId;
                   return (
                     <tr key={d._id}>
@@ -273,6 +292,9 @@ export const AdminDocVerificationPage: React.FC = () => {
                               <ExternalLink className="w-3 h-3" />
                             </Link>
                           )}
+                          <Button size="sm" variant="outline" onClick={() => handleDeleteDoc(d._id)} title={hi ? 'हटाएँ' : 'Delete'}>
+                            <Trash2 className="w-3.5 h-3.5 text-rose-600" />
+                          </Button>
                         </div>
                       </td>
                     </tr>
@@ -282,7 +304,9 @@ export const AdminDocVerificationPage: React.FC = () => {
             </table>
           </div>
         )}
+        <Pagination page={docPage.page} totalPages={docPage.totalPages} total={docPage.total} onPageChange={docPage.setPage} />
       </Card>
+      <HistoryModal open={historyOpen} onClose={() => setHistoryOpen(false)} entityType="StudentDocument" title={hi ? 'दस्तावेज़ सत्यापन इतिहास' : 'Document Verification History'} />
 
       <DocumentPreviewModal doc={previewDoc} onClose={() => setPreviewDoc(null)} />
 

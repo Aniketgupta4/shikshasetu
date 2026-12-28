@@ -1,10 +1,11 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { CalendarDays, Plus, Trash2, Save, Download, Printer } from 'lucide-react';
+import { CalendarDays, Plus, Trash2, Save, Download, Printer, History } from 'lucide-react';
 import { api, getApiError } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { useToast } from '../../components/ui/Toast';
-import { Button, Card, Field, PageHeader, inputCls } from '../../components/ui';
+import { Button, Card, Field, PageHeader, Pagination, inputCls } from '../../components/ui';
+import { HistoryModal, useClientPagination } from '../../components/ui/DataExtras';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const DAY_HI: Record<string, string> = {
@@ -33,6 +34,19 @@ export const TimetablePage: React.FC = () => {
   const [isPublished, setIsPublished] = useState(true);
   const [periods, setPeriods] = useState<any[]>([]);
   const [saving, setSaving] = useState(false);
+  const [historyTt, setHistoryTt] = useState<any | null>(null);
+  const ttPage = useClientPagination(timetables, 6);
+
+  const handleDeleteTimetable = async (id: string) => {
+    if (!confirm(lang === 'hi' ? 'इस समय-सारणी को स्थायी रूप से हटाएँ?' : 'Delete this timetable permanently?')) return;
+    try {
+      await api.delete(`/timetables/${id}`);
+      toast.success(lang === 'hi' ? 'समय-सारणी हटा दी गई।' : 'Timetable deleted.');
+      await load();
+    } catch (err) {
+      toast.error(getApiError(err));
+    }
+  };
 
   const load = useCallback(async () => {
     try {
@@ -190,7 +204,7 @@ export const TimetablePage: React.FC = () => {
         </Card>
       ) : (
         <div className="space-y-5">
-          {timetables.map((tt) => (
+          {ttPage.pageItems.map((tt) => (
             <Card key={tt._id} className="p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                 <div>
@@ -201,14 +215,28 @@ export const TimetablePage: React.FC = () => {
                     {tt.isPublished ? (lang === 'hi' ? 'प्रकाशित' : 'Published') : (lang === 'hi' ? 'ड्राफ़्ट' : 'Draft')} • v{tt.version}
                   </p>
                 </div>
-                <a
-                  href={`${apiBase}/timetables/${tt._id}/pdf`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-orange-300 text-orange-700 text-xs font-bold hover:bg-orange-50"
-                >
-                  <Download className="w-3.5 h-3.5" /> PDF
-                </a>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setHistoryTt(tt)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 cursor-pointer"
+                  >
+                    <History className="w-3.5 h-3.5" /> {lang === 'hi' ? 'इतिहास' : 'History'}
+                  </button>
+                  <a
+                    href={`${apiBase}/timetables/${tt._id}/pdf`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-orange-300 text-orange-700 text-xs font-bold hover:bg-orange-50"
+                  >
+                    <Download className="w-3.5 h-3.5" /> PDF
+                  </a>
+                  {isAdmin && (
+                    <Button size="sm" variant="danger" onClick={() => handleDeleteTimetable(tt._id)}>
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
+                  )}
+                </div>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-xs text-left">
@@ -234,8 +262,19 @@ export const TimetablePage: React.FC = () => {
               </div>
             </Card>
           ))}
+          <Pagination page={ttPage.page} totalPages={ttPage.totalPages} total={ttPage.total} onPageChange={ttPage.setPage} />
         </div>
       )}
+      <HistoryModal
+        open={Boolean(historyTt)}
+        onClose={() => setHistoryTt(null)}
+        title={historyTt ? `${historyTt.classId?.name} - ${historyTt.sectionId?.name} History` : 'Timetable History'}
+        inlineEntries={(historyTt?.history || []).slice().reverse().map((h: any) => ({
+          label: `Version v${h.version}`,
+          meta: h.note || 'Timetable updated',
+          timestamp: h.updatedAt,
+        }))}
+      />
     </div>
   );
 };

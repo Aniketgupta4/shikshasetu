@@ -1,10 +1,11 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { CalendarOff, Plus, CheckCircle2, XCircle } from 'lucide-react';
+import { CalendarOff, Plus, CheckCircle2, XCircle, Trash2, History } from 'lucide-react';
 import { api, getApiError } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { useToast } from '../../components/ui/Toast';
-import { Button, Card, Field, Modal, PageHeader, StatusBadge, inputCls } from '../../components/ui';
+import { Button, Card, Field, Modal, PageHeader, Pagination, StatusBadge, inputCls } from '../../components/ui';
+import { HistoryModal, useClientPagination } from '../../components/ui/DataExtras';
 import { WhatsAppButton } from '../../components/ui/WhatsAppButton';
 import { formatDate } from '../../utils/format';
 
@@ -18,6 +19,19 @@ export const LeaveApplicationsPage: React.FC = () => {
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState({ leaveType: 'Medical', startDate: '', endDate: '', reason: '', remarks: '' });
   const [saving, setSaving] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const leavePage = useClientPagination(items, 10);
+
+  const handleDelete = async (id: string) => {
+    if (!confirm(lang === 'hi' ? 'इस अवकाश आवेदन को हटाना चाहते हैं?' : 'Delete this leave application?')) return;
+    try {
+      await api.delete(`/leaves/${id}`);
+      toast.success(lang === 'hi' ? 'अवकाश आवेदन हटाया गया।' : 'Leave deleted.');
+      await load();
+    } catch (err) {
+      toast.error(getApiError(err));
+    }
+  };
 
   const load = useCallback(async () => {
     try {
@@ -85,11 +99,18 @@ export const LeaveApplicationsPage: React.FC = () => {
                 : 'Student leave requests are sent directly to your assigned Class Teacher and auto-sync to Attendance on approval.')
         }
         actions={
-          canApply ? (
-            <Button onClick={() => setModalOpen(true)}>
-              <Plus className="w-4 h-4" /> {lang === 'hi' ? 'अवकाश आवेदन करें' : 'Apply for Leave'}
-            </Button>
-          ) : undefined
+          <div className="flex items-center gap-2">
+            {user?.role === 'super_admin' && (
+              <Button variant="outline" size="sm" onClick={() => setHistoryOpen(true)}>
+                <History className="w-4 h-4" /> {lang === 'hi' ? 'इतिहास' : 'History'}
+              </Button>
+            )}
+            {canApply && (
+              <Button size="sm" onClick={() => setModalOpen(true)}>
+                <Plus className="w-4 h-4" /> {lang === 'hi' ? 'अवकाश आवेदन करें' : 'Apply for Leave'}
+              </Button>
+            )}
+          </div>
         }
       />
 
@@ -100,7 +121,7 @@ export const LeaveApplicationsPage: React.FC = () => {
         </Card>
       ) : (
         <div className="space-y-3">
-          {items.map((lv) => {
+          {leavePage.pageItems.map((lv) => {
             const name = lv.applicantType === 'teacher' ? lv.teacherUserId?.name : lv.studentId?.fullName;
             const phone = lv.applicantType === 'teacher' ? '' : lv.studentId?.guardianPhone || '';
             const allowDecide =
@@ -146,6 +167,11 @@ export const LeaveApplicationsPage: React.FC = () => {
                       </Button>
                     </>
                   )}
+                  {(user?.role === 'super_admin' || (String(lv.submittedByUserId) === String(user?._id) && ['Pending', 'Rejected', 'Cancelled'].includes(lv.status))) && (
+                    <Button size="sm" variant="outline" onClick={() => handleDelete(lv._id)}>
+                      <Trash2 className="w-3.5 h-3.5 text-rose-600" />
+                    </Button>
+                  )}
                   {phone && lv.status !== 'Pending' && (
                     <WhatsAppButton
                       eventKey="leave_decision"
@@ -165,8 +191,11 @@ export const LeaveApplicationsPage: React.FC = () => {
               </Card>
             );
           })}
+          <Pagination page={leavePage.page} totalPages={leavePage.totalPages} total={leavePage.total} onPageChange={leavePage.setPage} />
         </div>
       )}
+
+      <HistoryModal open={historyOpen} onClose={() => setHistoryOpen(false)} entityType="LeaveApplication" title={lang === 'hi' ? 'अवकाश इतिहास' : 'Leave Applications History'} />
 
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={lang === 'hi' ? 'नया अवकाश आवेदन' : 'Apply for Leave'} maxWidthClass="max-w-md">
         <form onSubmit={handleApply} className="space-y-4">

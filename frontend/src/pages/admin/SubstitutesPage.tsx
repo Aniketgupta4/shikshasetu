@@ -1,10 +1,11 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { Calendar, UserCheck, Trash2, RefreshCw, AlertCircle } from 'lucide-react';
+import { Calendar, UserCheck, Trash2, RefreshCw, AlertCircle, History } from 'lucide-react';
 import { api, getApiError } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { useToast } from '../../components/ui/Toast';
-import { Button, Card, PageHeader, EmptyState, StatusBadge, inputCls } from '../../components/ui';
+import { Button, Card, PageHeader, EmptyState, Pagination, StatusBadge, inputCls } from '../../components/ui';
+import { HistoryModal, useClientPagination } from '../../components/ui/DataExtras';
 
 export const SubstitutesPage: React.FC = () => {
   const { user } = useAuth();
@@ -19,6 +20,10 @@ export const SubstitutesPage: React.FC = () => {
   const [mySubs, setMySubs] = useState<any[]>([]);
   const [selectedTeacher, setSelectedTeacher] = useState<Record<string, string>>({});
   const [savingKey, setSavingKey] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const mySubPage = useClientPagination(mySubs, 10);
+  const slotList = neededData?.slots || [];
+  const slotPage = useClientPagination(slotList, 10);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -119,7 +124,7 @@ export const SubstitutesPage: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {mySubs.map((s) => (
+                  {mySubPage.pageItems.map((s) => (
                     <tr key={s._id}>
                       <td className="text-xs font-semibold">
                         P{s.periodNumber} ({s.startTime}–{s.endTime})
@@ -137,6 +142,7 @@ export const SubstitutesPage: React.FC = () => {
               </table>
             </div>
           )}
+          <Pagination page={mySubPage.page} totalPages={mySubPage.totalPages} total={mySubPage.total} onPageChange={mySubPage.setPage} />
         </Card>
       </div>
     );
@@ -165,6 +171,9 @@ export const SubstitutesPage: React.FC = () => {
                 className="text-xs font-semibold outline-none bg-transparent"
               />
             </div>
+            <Button size="sm" variant="outline" onClick={() => setHistoryOpen(true)}>
+              <History className="w-3.5 h-3.5" /> {hi ? 'इतिहास' : 'History'}
+            </Button>
             <Button size="sm" variant="outline" onClick={load}>
               <RefreshCw className="w-3.5 h-3.5" /> {hi ? 'रिफ्रेश' : 'Refresh'}
             </Button>
@@ -225,7 +234,7 @@ export const SubstitutesPage: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {slots.map((slot: any) => {
+                {slotPage.pageItems.map((slot: any) => {
                   const key = `${slot.periodNumber}:${slot.sectionId}`;
                   const assigned = slot.assigned;
                   const freeList = slot.freeTeachers || [];
@@ -294,7 +303,9 @@ export const SubstitutesPage: React.FC = () => {
             </table>
           </div>
         )}
+        <Pagination page={slotPage.page} totalPages={slotPage.totalPages} total={slotPage.total} onPageChange={slotPage.setPage} />
       </Card>
+      <HistoryModal open={historyOpen} onClose={() => setHistoryOpen(false)} entityType="SubstituteAssignment" title={hi ? 'प्रॉक्सी शिक्षक इतिहास' : 'Substitute Assignment History'} />
     </div>
   );
 };

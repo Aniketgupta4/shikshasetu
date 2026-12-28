@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { Plus, Search, UserCog, Power, Upload } from 'lucide-react';
+import { Plus, Search, UserCog, Power, Upload, Trash2, History } from 'lucide-react';
 import { api, getApiError } from '../../services/api';
 import { useToast } from '../../components/ui/Toast';
 import {
@@ -12,8 +12,10 @@ import {
   inputCls,
   EmptyState,
   TableSkeleton,
+  Pagination,
 } from '../../components/ui';
 import { BulkImportModal } from './BulkImportModal';
+import { HistoryModal, useClientPagination } from '../../components/ui/DataExtras';
 
 export const TeachersPage: React.FC = () => {
   const toast = useToast();
@@ -27,6 +29,19 @@ export const TeachersPage: React.FC = () => {
 
   const [createOpen, setCreateOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const teacherPage = useClientPagination(teachers, 10);
+
+  const handleDeleteTeacher = async (t: any) => {
+    if (!confirm(`Permanently delete teacher "${t.userId?.name || t.employeeId}" and login account?`)) return;
+    try {
+      await api.delete(`/teachers/${t._id}`);
+      toast.success('Teacher account deleted.');
+      load();
+    } catch (err) {
+      toast.error(getApiError(err));
+    }
+  };
   const [tempCreds, setTempCreds] = useState<{ email: string; password: string; emailSent?: boolean; emailReason?: string } | null>(null);
   const [form, setForm] = useState({
     name: '', email: '', phone: '', password: '', designation: 'Assistant Teacher',
@@ -133,6 +148,9 @@ export const TeachersPage: React.FC = () => {
         subtitle="Create faculty accounts, generate secure credentials, and assign classes, sections & subjects"
         actions={
           <>
+            <Button variant="outline" size="sm" onClick={() => setHistoryOpen(true)}>
+              <History className="w-4 h-4" /> History
+            </Button>
             <Button variant="outline" size="sm" onClick={() => setBulkOpen(true)}>
               <Upload className="w-4 h-4" /> Bulk Import
             </Button>
@@ -176,7 +194,7 @@ export const TeachersPage: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {teachers.map((t) => (
+                {teacherPage.pageItems.map((t) => (
                   <tr key={t._id}>
                     <td className="font-mono text-xs font-bold text-navy-900">{t.employeeId}</td>
                     <td>
@@ -198,6 +216,9 @@ export const TeachersPage: React.FC = () => {
                         <Button size="sm" variant={t.isActive ? 'danger' : 'success'} onClick={() => toggleActive(t)} title={t.isActive ? 'Deactivate' : 'Activate'}>
                           <Power className="w-3.5 h-3.5" />
                         </Button>
+                        <Button size="sm" variant="outline" onClick={() => handleDeleteTeacher(t)} title="Delete teacher">
+                          <Trash2 className="w-3.5 h-3.5 text-rose-600" />
+                        </Button>
                       </div>
                     </td>
                   </tr>
@@ -206,7 +227,9 @@ export const TeachersPage: React.FC = () => {
             </table>
           </div>
         )}
+        <Pagination page={teacherPage.page} totalPages={teacherPage.totalPages} total={teacherPage.total} onPageChange={teacherPage.setPage} />
       </Card>
+      <HistoryModal open={historyOpen} onClose={() => setHistoryOpen(false)} entityType="TeacherProfile" title="Teacher Management History" />
 
       {/* Add Teacher Modal */}
       <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Create Teacher Account">

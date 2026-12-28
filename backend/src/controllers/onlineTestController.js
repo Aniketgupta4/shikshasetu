@@ -219,9 +219,14 @@ export const updateOnlineTest = asyncHandler(async (req, res) => {
 });
 
 export const deleteOnlineTest = asyncHandler(async (req, res) => {
-  const test = await OnlineTest.findOneAndDelete({ _id: req.params.id, schoolId: req.schoolId });
-  if (!test) throw new ApiError(404, 'Online test not found.');
+  const filter = { _id: req.params.id, schoolId: req.schoolId };
+  if (req.user.role === 'teacher') {
+    filter.createdBy = req.user._id;
+  }
+  const test = await OnlineTest.findOneAndDelete(filter);
+  if (!test) throw new ApiError(404, 'Online test not found or you do not have permission to delete it.');
   await OnlineTestAttempt.deleteMany({ testId: test._id });
+  await logAudit({ req, action: 'ONLINE_TEST_DELETED', entityType: 'OnlineTest', entityId: test._id, details: { title: test.title } });
   return sendSuccess(res, null, 'Online examination deleted.');
 });
 

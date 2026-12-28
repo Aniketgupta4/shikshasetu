@@ -10,6 +10,7 @@ import {
   ExternalLink,
   CheckCheck,
   ChevronDown,
+  Trash2,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../i18n/LanguageContext';
@@ -250,30 +251,61 @@ export const DashboardLayout: React.FC<{
 
               {notifOpen && (
                 <div className="absolute right-0 mt-2 w-80 max-w-[90vw] bg-white rounded-2xl shadow-xl border border-orange-100 z-50 overflow-hidden">
-                  <div className="px-4 py-2.5 bg-orange-600 text-white flex items-center justify-between">
+                  <div className="px-4 py-2.5 bg-orange-600 text-white flex items-center justify-between gap-2">
                     <span className="text-xs font-bold">{tr('notifications')}</span>
-                    <button type="button" onClick={handleMarkAllRead} className="text-[11px] font-semibold hover:underline flex items-center gap-1 cursor-pointer">
-                      <CheckCheck className="w-3 h-3" /> {tr('markAllRead')}
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button type="button" onClick={handleMarkAllRead} className="text-[11px] font-semibold hover:underline flex items-center gap-1 cursor-pointer">
+                        <CheckCheck className="w-3 h-3" /> {tr('markAllRead')}
+                      </button>
+                      {notifications.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await api.delete('/notifications');
+                            loadNotifications();
+                          }}
+                          className="text-[11px] font-semibold hover:underline text-orange-100 hover:text-white cursor-pointer"
+                          title={lang === 'hi' ? 'सभी सूचनाएँ हटाएँ' : 'Clear all notifications'}
+                        >
+                          {lang === 'hi' ? 'सभी हटाएँ' : 'Clear'}
+                        </button>
+                      )}
+                    </div>
                   </div>
                   <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
                     {notifications.length === 0 ? (
                       <p className="p-5 text-xs text-slate-500 text-center">{tr('noNotifications')}</p>
                     ) : (
-                      notifications.slice(0, 12).map((n) => (
+                      notifications.slice(0, 20).map((n) => (
                         <div
                           key={n._id}
-                          onClick={async () => {
-                            if (!n.isRead) await api.patch(`/notifications/${n._id}/read`);
-                            setNotifOpen(false);
-                            loadNotifications();
-                            if (n.link) navigate(n.link);
-                          }}
-                          className={`p-3.5 text-left cursor-pointer hover:bg-orange-50/50 transition ${!n.isRead ? 'bg-orange-50/70' : ''}`}
+                          className={`p-3.5 text-left flex items-start gap-2 hover:bg-orange-50/50 transition ${!n.isRead ? 'bg-orange-50/70' : ''}`}
                         >
-                          <p className="text-xs font-bold text-navy-900">{n.title}</p>
-                          <p className="text-[11px] text-slate-600 mt-0.5 line-clamp-2">{n.message}</p>
-                          <p className="text-[10px] text-slate-400 mt-1">{formatDateTime(n.createdAt)}</p>
+                          <div
+                            className="flex-1 min-w-0 cursor-pointer"
+                            onClick={async () => {
+                              if (!n.isRead) await api.patch(`/notifications/${n._id}/read`);
+                              setNotifOpen(false);
+                              loadNotifications();
+                              if (n.link) navigate(n.link);
+                            }}
+                          >
+                            <p className="text-xs font-bold text-navy-900">{n.title}</p>
+                            <p className="text-[11px] text-slate-600 mt-0.5 line-clamp-2">{n.message}</p>
+                            <p className="text-[10px] text-slate-400 mt-1">{formatDateTime(n.createdAt)}</p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={async (e) => {
+                              e.stopPropagation();
+                              await api.delete(`/notifications/${n._id}`);
+                              loadNotifications();
+                            }}
+                            aria-label="Delete notification"
+                            className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer shrink-0"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </div>
                       ))
                     )}

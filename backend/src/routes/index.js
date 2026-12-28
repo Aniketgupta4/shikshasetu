@@ -44,6 +44,7 @@ import * as alumniCtrl from '../controllers/alumniController.js';
 import * as opsCtrl from '../controllers/opsController.js';
 import * as qbCtrl from '../controllers/questionBankController.js';
 import * as qpCtrl from '../controllers/questionPaperController.js';
+import * as dhCtrl from '../controllers/deleteHistoryController.js';
 import { uploadCmsMedia } from '../config/cmsStorage.js';
 
 const router = Router();
@@ -116,6 +117,7 @@ router.get('/teachers/:id', authenticate, authorize('super_admin'), teacherCtrl.
 router.post('/teachers', authenticate, authorize('super_admin'), teacherCtrl.createTeacher);
 router.put('/teachers/:id', authenticate, authorize('super_admin'), teacherCtrl.updateTeacher);
 router.put('/teachers/:id/assignments', authenticate, authorize('super_admin'), teacherCtrl.updateTeacherAssignments);
+router.delete('/teachers/:id', authenticate, authorize('super_admin'), dhCtrl.deleteTeacher);
 
 // Students
 router.get('/students/bulk/id-cards-pdf', authenticate, authorize('super_admin', 'teacher'), opsCtrl.downloadBulkStudentIdCardsPdf);
@@ -124,6 +126,7 @@ router.get('/students/:id', authenticate, authorize('super_admin', 'teacher', 'p
 router.get('/students/:id/pdf', authenticate, authorize('super_admin', 'teacher', 'parent', 'student'), studentCtrl.downloadStudentPdf);
 router.post('/students', authenticate, authorize('super_admin', 'teacher'), studentCtrl.createStudent);
 router.put('/students/:id', authenticate, authorize('super_admin', 'teacher'), studentCtrl.updateStudent);
+router.delete('/students/:id', authenticate, authorize('super_admin'), dhCtrl.deleteStudent);
 
 // Admissions (public submit supported via optionalAuth so parents can apply from public website OR logged-in portal)
 router.post('/admissions', admissionPublicLimiter, optionalAuth, validate(admissionSubmitSchema), admCtrl.createAdmission);
@@ -132,6 +135,7 @@ router.get('/admissions/:id', authenticate, authorize('super_admin', 'teacher', 
 router.put('/admissions/:id', authenticate, authorize('parent', 'super_admin'), admCtrl.updateAdmissionByParent);
 router.patch('/admissions/:id/status', authenticate, authorize('super_admin'), validate(admissionStatusSchema), admCtrl.updateAdmissionStatus);
 router.post('/admissions/:id/enroll', authenticate, authorize('super_admin'), admCtrl.enrollAdmission);
+router.delete('/admissions/:id', authenticate, authorize('super_admin'), dhCtrl.deleteAdmission);
 router.get('/admissions/:id/receipt-pdf', authenticate, authorize('super_admin', 'teacher', 'parent'), phase1Ctrl.downloadAdmissionReceiptPdf);
 router.get('/students/:id/id-card-pdf', authenticate, authorize('super_admin', 'teacher', 'parent', 'student'), phase1Ctrl.downloadStudentIdCardPdf);
 router.post('/students/:id/credentials', authenticate, authorize('super_admin'), studentCtrl.issueStudentCredentials);
@@ -147,6 +151,7 @@ router.get('/whatsapp/logs', authenticate, authorize('super_admin'), phase1Ctrl.
 router.get('/timetables', authenticate, phase2Ctrl.getTimetables);
 router.post('/timetables', authenticate, authorize('super_admin'), phase2Ctrl.upsertTimetable);
 router.get('/timetables/:id/pdf', authenticate, phase2Ctrl.downloadTimetablePdf);
+router.delete('/timetables/:id', authenticate, authorize('super_admin'), dhCtrl.deleteTimetable);
 
 // Phase 2: Homework & Study Material Library
 router.get('/study-materials', authenticate, phase2Ctrl.listStudyMaterials);
@@ -160,6 +165,7 @@ router.patch('/study-materials/submissions/:subId/grade', authenticate, authoriz
 router.get('/leaves', authenticate, phase2Ctrl.listLeaves);
 router.post('/leaves', authenticate, authorize('parent', 'student', 'teacher'), phase2Ctrl.createLeave);
 router.patch('/leaves/:id/decision', authenticate, authorize('super_admin', 'teacher', 'parent', 'student'), phase2Ctrl.decideLeave);
+router.delete('/leaves/:id', authenticate, dhCtrl.deleteLeave);
 
 // Phase 3: Government School Welfare & Distribution Management
 router.get('/welfare', authenticate, authorize('super_admin', 'teacher'), welfareCtrl.getWelfareOverview);
@@ -203,6 +209,7 @@ router.get('/attendance/analytics', authenticate, authorize('super_admin', 'teac
 // Examinations, Marks & Results
 router.get('/exams', authenticate, examCtrl.listExams);
 router.post('/exams', authenticate, authorize('super_admin'), examCtrl.createExam);
+router.delete('/exams/:id', authenticate, authorize('super_admin'), dhCtrl.deleteExam);
 router.get('/exams/:examId/admit-cards/bulk-pdf', authenticate, authorize('super_admin', 'teacher'), opsCtrl.downloadBulkAdmitCardsPdf);
 router.get('/exams/:examId/admit-card/:studentId/pdf', authenticate, opsCtrl.downloadSingleAdmitCardPdf);
 router.get('/exams/:examId/seating-plan', authenticate, authorize('super_admin', 'teacher'), opsCtrl.getSeatingPlan);
@@ -235,6 +242,7 @@ router.get('/tcs', authenticate, tcCtrl.listTcs);
 router.post('/tcs', authenticate, authorize('super_admin', 'parent'), tcCtrl.requestTc);
 router.patch('/tcs/:id/status', authenticate, authorize('super_admin'), tcCtrl.updateTcStatus);
 router.get('/tcs/:id/pdf', authenticate, tcCtrl.downloadTcPdf);
+router.delete('/tcs/:id', authenticate, authorize('super_admin'), dhCtrl.deleteTc);
 
 // Optional Fee Module (Disabled by default)
 router.get('/fees', authenticate, authorize('super_admin'), feeCtrl.listFees);
@@ -245,6 +253,11 @@ router.post('/fees/:id/pay', authenticate, authorize('super_admin'), feeCtrl.rec
 router.get('/notifications', authenticate, notifCtrl.listNotifications);
 router.patch('/notifications/read-all', authenticate, notifCtrl.markAllRead);
 router.patch('/notifications/:id/read', authenticate, notifCtrl.markRead);
+router.delete('/notifications/:id', authenticate, notifCtrl.deleteNotification);
+router.delete('/notifications', authenticate, notifCtrl.clearNotifications);
+
+// Universal History / Audit Trail by Module or Record
+router.get('/history', authenticate, authorize('super_admin'), dhCtrl.getEntityHistory);
 
 // Reports (PDF & Excel)
 router.get('/reports/:type/export', authenticate, authorize('super_admin', 'teacher'), reportCtrl.exportReport);
@@ -280,7 +293,7 @@ router.delete('/papers/:id', authenticate, authorize('super_admin', 'teacher'), 
 router.get('/online-tests/my-results', authenticate, authorize('student', 'parent'), onlineTestCtrl.listMyPublishedResults);
 router.post('/online-tests', authenticate, authorize('super_admin', 'teacher'), onlineTestCtrl.createOnlineTest);
 router.put('/online-tests/:id', authenticate, authorize('super_admin', 'teacher'), onlineTestCtrl.updateOnlineTest);
-router.delete('/online-tests/:id', authenticate, authorize('super_admin'), onlineTestCtrl.deleteOnlineTest);
+router.delete('/online-tests/:id', authenticate, authorize('super_admin', 'teacher'), onlineTestCtrl.deleteOnlineTest);
 router.post('/online-tests/:id/start', authenticate, authorize('student'), onlineTestCtrl.startTestAttempt);
 router.put('/online-tests/attempts/:attemptId/save', authenticate, authorize('student'), onlineTestCtrl.saveAttemptAnswers);
 router.post('/online-tests/attempts/:attemptId/submit', authenticate, authorize('student'), onlineTestCtrl.submitTestAttempt);

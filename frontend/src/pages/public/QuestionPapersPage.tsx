@@ -15,7 +15,8 @@ import {
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { useLanguage } from '../../i18n/LanguageContext';
-import { Card, EmptyState, inputCls } from '../../components/ui';
+import { Card, EmptyState, Pagination, inputCls } from '../../components/ui';
+import { useClientPagination } from '../../components/ui/DataExtras';
 
 const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api').replace(/\/+$/, '');
 const CATEGORIES = ['All', 'PYQ', 'Model Paper', 'Pre-Board', 'Half-Yearly', 'Blueprint', 'Marking Scheme', 'Other'];
@@ -45,6 +46,7 @@ export const QuestionPapersPage: React.FC<{ authenticated?: boolean }> = ({ auth
   const [previewPaper, setPreviewPaper] = useState<{ paper: any; kind: 'paper' | 'solution' } | null>(null);
   const [previewBlobUrl, setPreviewBlobUrl] = useState<string>('');
   const [previewLoading, setPreviewLoading] = useState(false);
+  const paperPage = useClientPagination(papers, 12);
 
   useEffect(() => {
     setLoading(true);
@@ -265,8 +267,9 @@ export const QuestionPapersPage: React.FC<{ authenticated?: boolean }> = ({ auth
           />
         </Card>
       ) : (
+        <div className="space-y-5">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {papers.map((p) => {
+          {paperPage.pageItems.map((p) => {
             const isPopular = maxDownloads >= 3 && Number(p.downloadCount || 0) === maxDownloads;
             return (
               <Card key={p._id} className="p-5 flex flex-col gap-3 hover:border-orange-300 hover:shadow-md transition">
@@ -365,6 +368,8 @@ export const QuestionPapersPage: React.FC<{ authenticated?: boolean }> = ({ auth
               </Card>
             );
           })}
+        </div>
+        <Pagination page={paperPage.page} totalPages={paperPage.totalPages} total={paperPage.total} onPageChange={paperPage.setPage} />
         </div>
       )}
 

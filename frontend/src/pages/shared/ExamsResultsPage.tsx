@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, CheckCircle2, FileDown, Download, Send, LayoutGrid, IdCard } from 'lucide-react';
+import { Plus, CheckCircle2, FileDown, Download, Send, LayoutGrid, IdCard, Trash2, History } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { api, getApiError } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/ui/Toast';
-import { Button, Card, PageHeader, StatusBadge, Modal, Field, inputCls, EmptyState } from '../../components/ui';
+import { Button, Card, PageHeader, StatusBadge, Modal, Field, Pagination, inputCls, EmptyState } from '../../components/ui';
+import { HistoryModal, useClientPagination } from '../../components/ui/DataExtras';
 import { formatDate, downloadProtectedFile } from '../../utils/format';
 
 export const ExamsResultsPage: React.FC<{ initialTab?: 'exams' | 'marks' | 'results' }> = ({ initialTab = 'exams' }) => {
@@ -34,6 +35,20 @@ export const ExamsResultsPage: React.FC<{ initialTab?: 'exams' | 'marks' | 'resu
   // Results state
   const [resultExamId, setResultExamId] = useState('');
   const [resultsData, setResultsData] = useState<any>({ results: [], analytics: null });
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const examPage = useClientPagination(exams, 8);
+  const resPage = useClientPagination(resultsData.results || [], 15);
+
+  const handleDeleteExam = async (ex: any) => {
+    if (!confirm(`Delete examination "${ex.name}" and its subjects, seating plan, marks & results permanently?`)) return;
+    try {
+      await api.delete(`/exams/${ex._id}`);
+      toast.success('Examination deleted.');
+      loadExams();
+    } catch (err) {
+      toast.error(getApiError(err));
+    }
+  };
 
   // Seating Plan Modal state
   const [seatExam, setSeatExam] = useState<any | null>(null);
@@ -223,9 +238,14 @@ export const ExamsResultsPage: React.FC<{ initialTab?: 'exams' | 'marks' | 'resu
         subtitle="Configure examinations, enter subject marks, verify & publish grades with downloadable PDF report cards"
         actions={
           isAdmin && (
-            <Button size="sm" onClick={() => setCreateOpen(true)}>
-              <Plus className="w-4 h-4" /> Create Exam
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button size="sm" variant="outline" onClick={() => setHistoryOpen(true)}>
+                <History className="w-4 h-4" /> History
+              </Button>
+              <Button size="sm" onClick={() => setCreateOpen(true)}>
+                <Plus className="w-4 h-4" /> Create Exam
+              </Button>
+            </div>
           )
         }
       />
@@ -250,8 +270,9 @@ export const ExamsResultsPage: React.FC<{ initialTab?: 'exams' | 'marks' | 'resu
       </div>
 
       {tab === 'exams' && (
+        <div className="space-y-4">
         <div className="grid md:grid-cols-2 gap-4">
-          {exams.map((ex) => (
+          {examPage.pageItems.map((ex) => (
             <Card key={ex._id} className="p-5 space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -280,10 +301,17 @@ export const ExamsResultsPage: React.FC<{ initialTab?: 'exams' | 'marks' | 'resu
                   <Button size="sm" variant="outline" onClick={() => { setResultExamId(ex._id); setTab('results'); }}>
                     Results
                   </Button>
+                  {isAdmin && (
+                    <Button size="sm" variant="danger" onClick={() => handleDeleteExam(ex)} title="Delete exam">
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
+                  )}
                 </div>
               </div>
             </Card>
           ))}
+        </div>
+        <Pagination page={examPage.page} totalPages={examPage.totalPages} total={examPage.total} onPageChange={examPage.setPage} />
         </div>
       )}
 
@@ -410,7 +438,7 @@ export const ExamsResultsPage: React.FC<{ initialTab?: 'exams' | 'marks' | 'resu
               <table className="ss-table">
                 <thead><tr><th>Rank</th><th>Student</th><th>Class</th><th>Marks</th><th>%</th><th>Grade</th><th>Status</th><th>Report Card</th></tr></thead>
                 <tbody>
-                  {(resultsData.results || []).map((r: any) => (
+                  {resPage.pageItems.map((r: any) => (
                     <tr key={r._id}>
                       <td className="font-bold text-navy-900">{r.rank ? `#${r.rank}` : '-'}</td>
                       <td><p className="font-semibold">{r.studentId?.fullName}</p><p className="text-[11px] text-slate-500">{r.studentId?.studentId}</p></td>
@@ -434,9 +462,11 @@ export const ExamsResultsPage: React.FC<{ initialTab?: 'exams' | 'marks' | 'resu
                 </tbody>
               </table>
             </div>
+            <Pagination page={resPage.page} totalPages={resPage.totalPages} total={resPage.total} onPageChange={resPage.setPage} />
           </Card>
         </div>
       )}
+      <HistoryModal open={historyOpen} onClose={() => setHistoryOpen(false)} entityType="Exam" title="Examinations History" />
 
       <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Create New Examination" maxWidthClass="max-w-lg">
         <form onSubmit={handleCreateExam} className="space-y-4">

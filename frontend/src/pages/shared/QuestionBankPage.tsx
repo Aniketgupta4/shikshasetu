@@ -3,7 +3,8 @@ import { Plus, Upload, Download, Trash2, Edit2, Search, Database } from 'lucide-
 import { api, getApiError } from '../../services/api';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { useToast } from '../../components/ui/Toast';
-import { Button, Card, PageHeader, Modal, Field, inputCls, EmptyState } from '../../components/ui';
+import { Button, Card, PageHeader, Modal, Field, Pagination, inputCls, EmptyState } from '../../components/ui';
+import { useClientPagination } from '../../components/ui/DataExtras';
 import { downloadProtectedFile } from '../../utils/format';
 
 export const QuestionBankPage: React.FC = () => {
@@ -30,6 +31,7 @@ export const QuestionBankPage: React.FC = () => {
   const [importMeta, setImportMeta] = useState({ classId: '', subjectId: '' });
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState<any>(null);
+  const qbPage = useClientPagination(items, 15);
 
   useEffect(() => {
     Promise.all([api.get('/academic/classes'), api.get('/academic/subjects')]).then(([c, s]) => {
@@ -226,7 +228,7 @@ export const QuestionBankPage: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {items.map((q) => (
+                {qbPage.pageItems.map((q) => (
                   <tr key={q._id}>
                     <td className="text-xs max-w-md">
                       <p className="font-semibold text-navy-900">{hi && q.textHi ? q.textHi : q.text}</p>
@@ -260,6 +262,7 @@ export const QuestionBankPage: React.FC = () => {
             </table>
           </div>
         )}
+        <Pagination page={qbPage.page} totalPages={qbPage.totalPages} total={qbPage.total} onPageChange={qbPage.setPage} />
       </Card>
 
       {/* Add/Edit Modal */}

@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
-import { Eye, Search, Download, CheckCircle2, XCircle, AlertTriangle, UserCheck } from 'lucide-react';
+import { Eye, Search, Download, CheckCircle2, XCircle, AlertTriangle, UserCheck, Trash2 } from 'lucide-react';
 import { api, getApiError } from '../../services/api';
 import { useToast } from '../../components/ui/Toast';
 import {
@@ -99,6 +99,18 @@ export const AdmissionsPage: React.FC = () => {
       await api.patch(`/documents/${docId}/verify`, { verificationStatus });
       toast.success(`Document marked ${verificationStatus}.`);
       if (detail) await openDetail(detail.application._id);
+    } catch (err) {
+      toast.error(getApiError(err));
+    }
+  };
+
+  const handleDeleteApp = async (a: any) => {
+    if (!confirm(`Delete admission application ${a.applicationId} (${a.studentName}) and its uploaded documents permanently?`)) return;
+    try {
+      await api.delete(`/admissions/${a._id}`);
+      toast.success('Application deleted.');
+      if (detail?.application?._id === a._id) setDetail(null);
+      load();
     } catch (err) {
       toast.error(getApiError(err));
     }
@@ -259,9 +271,16 @@ export const AdmissionsPage: React.FC = () => {
                     </td>
                     <td><StatusBadge status={a.status} /></td>
                     <td>
-                      <Button size="sm" variant="outline" onClick={() => openDetail(a._id)}>
-                        <Eye className="w-3.5 h-3.5" /> Review
-                      </Button>
+                      <div className="flex items-center gap-1.5">
+                        <Button size="sm" variant="outline" onClick={() => openDetail(a._id)}>
+                          <Eye className="w-3.5 h-3.5" /> Review
+                        </Button>
+                        {a.status !== 'Enrolled' && (
+                          <Button size="sm" variant="danger" onClick={() => handleDeleteApp(a)} title="Delete application">
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}

@@ -11,12 +11,14 @@ import {
   Award,
   AlertCircle,
   Sparkles,
+  History,
 } from 'lucide-react';
 import { api, getApiError } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { useToast } from '../../components/ui/Toast';
-import { Button, Card, PageHeader, StatusBadge, Modal, Field, inputCls, EmptyState } from '../../components/ui';
+import { Button, Card, PageHeader, StatusBadge, Modal, Field, Pagination, inputCls, EmptyState } from '../../components/ui';
+import { HistoryModal, useClientPagination } from '../../components/ui/DataExtras';
 import { formatDateTime, downloadProtectedFile } from '../../utils/format';
 
 export const OnlineExamsPage: React.FC = () => {
@@ -36,6 +38,19 @@ export const OnlineExamsPage: React.FC = () => {
 
   // Create Test Modal
   const [createOpen, setCreateOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const testPage = useClientPagination(tests, 8);
+
+  const handleDeleteTest = async (t: any) => {
+    if (!confirm(`Delete online test "${t.title}" and all student attempts permanently?`)) return;
+    try {
+      await api.delete(`/online-tests/${t._id}`);
+      toast.success('Online test deleted.');
+      loadData();
+    } catch (err) {
+      toast.error(getApiError(err));
+    }
+  };
   const [qbChapter, setQbChapter] = useState('');
   const [qbDifficulty, setQbDifficulty] = useState('');
   const [qbCount, setQbCount] = useState(10);
@@ -429,7 +444,18 @@ export const OnlineExamsPage: React.FC = () => {
       <PageHeader
         title={tr('exam.title')}
         subtitle={tr('exam.subtitle')}
-        actions={isStaff && <Button size="sm" onClick={() => setCreateOpen(true)}><Plus className="w-4 h-4" /> {tr('exam.createTest')}</Button>}
+        actions={
+          isStaff && (
+            <div className="flex items-center gap-2">
+              {user?.role === 'super_admin' && (
+                <Button size="sm" variant="outline" onClick={() => setHistoryOpen(true)}>
+                  <History className="w-4 h-4" /> History
+                </Button>
+              )}
+              <Button size="sm" onClick={() => setCreateOpen(true)}><Plus className="w-4 h-4" /> {tr('exam.createTest')}</Button>
+            </div>
+          )
+        }
       />
 
       {loading ? (
@@ -437,8 +463,9 @@ export const OnlineExamsPage: React.FC = () => {
       ) : tests.length === 0 ? (
         <Card><EmptyState title="No online examinations available" description={isStaff ? 'Create and schedule your first online test.' : 'Check back when your school schedules an online assessment.'} /></Card>
       ) : (
+        <div className="space-y-4">
         <div className="grid md:grid-cols-2 gap-5">
-          {tests.map((t) => (
+          {testPage.pageItems.map((t) => (
             <Card key={t._id} className="p-5 space-y-3 border-t-4 border-t-orange-500">
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -469,6 +496,9 @@ export const OnlineExamsPage: React.FC = () => {
                       {!t.resultsPublished && (
                         <Button size="sm" variant="success" onClick={() => handlePublishResults(t._id)}><CheckCircle2 className="w-3.5 h-3.5" /> Publish</Button>
                       )}
+                      <Button size="sm" variant="danger" onClick={() => handleDeleteTest(t)} title="Delete online test">
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
                       {t.status !== 'archived' && (
                         <Button size="sm" variant="ghost" onClick={() => handleArchiveTest(t._id)}>Archive</Button>
                       )}
@@ -497,7 +527,10 @@ export const OnlineExamsPage: React.FC = () => {
             </Card>
           ))}
         </div>
+        <Pagination page={testPage.page} totalPages={testPage.totalPages} total={testPage.total} onPageChange={testPage.setPage} />
+        </div>
       )}
+      <HistoryModal open={historyOpen} onClose={() => setHistoryOpen(false)} entityType="OnlineTest" title="Online Examinations History" />
 
       {/* Student / Parent Published Results */}
       {(isStudent || user?.role === 'parent') && myResults.length > 0 && (
