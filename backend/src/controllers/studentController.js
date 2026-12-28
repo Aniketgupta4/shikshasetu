@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import PDFDocument from 'pdfkit';
 import { Student, StudentDocument, Attendance, Result, School, ParentProfile, User } from '../models/index.js';
 import { ApiError } from '../utils/ApiError.js';
 import { sendSuccess, getPagination, buildPaginationMeta } from '../utils/ApiResponse.js';
@@ -6,6 +7,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { logAudit } from '../utils/audit.js';
 import { generateStudentId, generateAdmissionNumber } from '../utils/idGenerator.js';
 import { generateStudentProfilePdf } from '../utils/pdfExcel.js';
+import { env } from '../config/env.js';
 import { round2 } from '../utils/grading.js';
 import {
   getTeacherAssignedSectionIds,
@@ -365,4 +367,111 @@ export const issueStudentCredentials = asyncHandler(async (req, res) => {
     'Student login credentials generated successfully.',
     201
   );
+});
+
+export const autoAssignRollNumbers = asyncHandler(async (req, res) => {
+  const { classId, sectionId, prefix = '', padDigits = 0, sortBy = 'name' } = req.body;
+  const filter = { schoolId: req.schoolId, status: 'active' };
+  if (classId) filter.classId = classId;
+  if (sectionId) filter.sectionId = sectionId;
+
+  const students = await Student.find(filter).sort({ classId: 1, sectionId: 1, ...(sortBy === 'studentId' ? { studentId: 1 } : { fullName: 1 }) });
+  if (students.length === 0) {
+    throw new ApiError(404, 'No active students found for selected class/section.');
+  }
+
+  // Group by classId + sectionId so each section starts at 1
+  const counters = new Map();
+  let updatedCount = 0;
+  for (const stu of students) {
+    const key = `${stu.classId}:${stu.sectionId}`;
+    const next = (counters.get(key) || 0) + 1;
+    counters.set(key, next);
+    const numStr = padDigits > 0 ? String(next).padStart(Number(padDigits), '0') : String(next);
+    stu.rollNumber = `${prefix}${numStr}`;
+    stu.timeline.push({
+      action: 'Roll Number Assigned',
+      note: `Auto-assigned Roll No: ${stu.rollNumber}`,
+      actorId: req.user._id,
+    });
+    await stu.save();
+    updatedCount += 1;
+  }
+
+  await logAudit({
+    req,
+    action: 'ROLL_NUMBERS_AUTO_ASSIGNED',
+    entityType: 'Student',
+    details: { classId: classId || 'all', sectionId: sectionId || 'all', updatedCount },
+  });
+
+  return sendSuccess(res, { updatedCount, groups: counters.size }, `Assigned roll numbers to ${updatedCount} student(s).`);
+});
+
+export const downloadCredentialsSlipPdf = asyncHandler(async (req, res) => {
+  const { studentName, studentId, admissionNumber, className, sectionName, rollNumber, email, temporaryPassword } = req.body;
+  if (!email || !temporaryPassword) {
+    throw new ApiError(400, 'Login email and temporary password are required to print the slip.');
+  }
+  const school = await School.findById(req.schoolId).lean();
+  const portalUrl = `${env.corsOrigin.split(',')[0].trim().replace(/\/+$/, '')}/login`;
+
+  const buf = await new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ size: 'A4', margin: 36 });
+    const chunks = [];
+    doc.on('data', (c) => chunks.push(c));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+
+    // Outer frame
+    doc.roundedRect(36, 42, 523, 380, 10).lineWidth(1.5).strokeColor('#0F2A4A').stroke();
+    // Header band
+    doc.rect(36, 42, 523, 68).fill('#0F2A4A');
+    doc.rect(36, 108, 523, 5).fill('#EA580C');
+    doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(16).text(school?.name || 'ShikshaSetu School', 50, 56, { width: 495, align: 'center' });
+    doc.fillColor('#FED7AA').font('Helvetica-Bold').fontSize(9.5).text('STUDENT PORTAL REGISTRATION & LOGIN CREDENTIALS SLIP', 50, 82, { width: 495, align: 'center' });
+
+    // Student details grid
+    let y = 132;
+    const rows = [
+      ['Student Name', studentName || '-'],
+      ['Student ID / Admission No', `${studentId || '-'}  /  ${admissionNumber || '-'}`],
+      ['Class & Section', `${className || '-'} ${sectionName ? `- Section ${sectionName}` : ''}`],
+      ['Roll Number', rollNumber || '-'],
+    ];
+    rows.forEach(([k, v], i) => {
+      doc.rect(56, y, 483, 24).fillAndStroke(i % 2 === 0 ? '#FFFFFF' : '#F8FAFC', '#E2E8F0');
+      doc.fillColor('#64748B').font('Helvetica-Bold').fontSize(9).text(k, 68, y + 7, { width: 160 });
+      doc.fillColor('#0F172A').font('Helvetica-Bold').fontSize(9.5).text(String(v), 235, y + 7, { width: 290 });
+      y += 24;
+    });
+
+    // Highlighted Login Box
+    y += 18;
+    doc.roundedRect(56, y, 483, 86, 8).fillAndStroke('#FFF7ED', '#F97316');
+    doc.fillColor('#EA580C').font('Helvetica-Bold').fontSize(9.5).text('CONFIDENTIAL LOGIN DETAILS (CHANGE PASSWORD ON FIRST LOGIN)', 70, y + 12, { width: 455 });
+    doc.fillColor('#0F2A4A').font('Helvetica-Bold').fontSize(10).text('Portal URL:', 70, y + 32, { width: 110 });
+    doc.font('Helvetica').text(portalUrl, 185, y + 32, { width: 340 });
+    doc.font('Helvetica-Bold').text('Login ID (Email):', 70, y + 50, { width: 110 });
+    doc.font('Helvetica-Bold').fillColor('#0F2A4A').text(email, 185, y + 50, { width: 340 });
+    doc.font('Helvetica-Bold').fillColor('#0F2A4A').text('Temp Password:', 70, y + 68, { width: 110 });
+    doc.font('Helvetica-Bold').fillColor('#EA580C').fontSize(11).text(temporaryPassword, 185, y + 67, { width: 340 });
+
+    // Instructions
+    y += 104;
+    doc.fillColor('#475569').font('Helvetica').fontSize(8.5).text(
+      '1. Visit the Portal URL above and log in using your Login ID and Temporary Password.\n' +
+        '2. You will be prompted to set a new private password immediately on first login.\n' +
+        '3. Keep this slip confidential. Generated on ' + new Date().toLocaleString('en-IN') + '.',
+      56,
+      y,
+      { width: 483, lineGap: 3 }
+    );
+
+    doc.end();
+  });
+
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="LoginSlip_${studentId || 'Student'}.pdf"`);
+  return res.send(buf);
 });

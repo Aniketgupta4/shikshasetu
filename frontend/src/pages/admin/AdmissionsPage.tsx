@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
-import { Eye, Search, Download, CheckCircle2, XCircle, AlertTriangle, UserCheck, Trash2 } from 'lucide-react';
+import { Eye, Search, Download, CheckCircle2, XCircle, AlertTriangle, UserCheck, Trash2, Copy, MessageCircle, FileDown } from 'lucide-react';
 import { api, getApiError } from '../../services/api';
 import { useToast } from '../../components/ui/Toast';
 import {
@@ -35,6 +35,7 @@ export const AdmissionsPage: React.FC = () => {
   const [actionRemarks, setActionRemarks] = useState('');
   const [enrollSectionId, setEnrollSectionId] = useState('');
   const [enrollRoll, setEnrollRoll] = useState('');
+  const [enrolledCreds, setEnrolledCreds] = useState<any | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -116,19 +117,38 @@ export const AdmissionsPage: React.FC = () => {
     }
   };
 
-  const handleEnroll = async () => {
-    if (!detail || !enrollSectionId) {
-      toast.error('Please select a section.');
-      return;
-    }
+  const handleEnroll = async (approveFirst = false) => {
+    if (!detail) return;
     try {
       const { data } = await api.post(`/admissions/${detail.application._id}/enroll`, {
-        sectionId: enrollSectionId,
-        rollNumber: enrollRoll,
+        sectionId: enrollSectionId || undefined,
+        rollNumber: enrollRoll || undefined,
+        approveFirst,
+        remarks: actionRemarks || undefined,
       });
       toast.success(data.message);
+      if (data.data?.credentials) {
+        setEnrolledCreds({
+          ...data.data.credentials,
+          studentObjectId: data.data.student?._id,
+        });
+      }
       await openDetail(detail.application._id);
       load();
+    } catch (err) {
+      toast.error(getApiError(err));
+    }
+  };
+
+  const downloadEnrolledSlipPdf = async (creds: any) => {
+    try {
+      const res = await api.post('/students/credentials-slip-pdf', creds, { responseType: 'blob' });
+      const url = URL.createObjectURL(res.data);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `LoginSlip_${creds.studentId || 'Student'}.pdf`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (err) {
       toast.error(getApiError(err));
     }
@@ -400,6 +420,11 @@ export const AdmissionsPage: React.FC = () => {
                   <Button size="sm" variant="success" onClick={() => handleStatusUpdate('Approved')}>
                     <CheckCircle2 className="w-3.5 h-3.5" /> Approve
                   </Button>
+                  {detail.application.status !== 'Approved' && (
+                    <Button size="sm" onClick={() => handleEnroll(true)}>
+                      <UserCheck className="w-3.5 h-3.5" /> Approve &amp; Register (Auto ID/Pass)
+                    </Button>
+                  )}
                   <Button size="sm" variant="danger" onClick={() => handleStatusUpdate('Rejected')}>
                     <XCircle className="w-3.5 h-3.5" /> Reject
                   </Button>
@@ -421,10 +446,10 @@ export const AdmissionsPage: React.FC = () => {
                       ))}
                     </select>
                   </Field>
-                  <Field label="Roll Number (Optional)" htmlFor="enr-roll">
-                    <input id="enr-roll" className={inputCls} value={enrollRoll} onChange={(e) => setEnrollRoll(e.target.value)} placeholder="e.g. 12" />
+                  <Field label="Roll Number (Optional)" htmlFor="enr-roll" hint="Leave blank to auto-assign next number">
+                    <input id="enr-roll" className={inputCls} value={enrollRoll} onChange={(e) => setEnrollRoll(e.target.value)} placeholder="Auto-assign next" />
                   </Field>
-                  <Button variant="success" onClick={handleEnroll}>Confirm Enrollment</Button>
+                  <Button variant="success" onClick={() => handleEnroll(false)}>Confirm Enrollment &amp; Create ID</Button>
                 </div>
               </div>
             )}
@@ -446,6 +471,67 @@ export const AdmissionsPage: React.FC = () => {
       </Modal>
 
       <DocumentPreviewModal doc={previewDoc} onClose={() => setPreviewDoc(null)} />
+
+      {/* Registered Student Auto-Credentials Slip Modal */}
+      <Modal
+        open={Boolean(enrolledCreds)}
+        onClose={() => setEnrolledCreds(null)}
+        title="Student Registered & Login Credentials Ready!"
+        maxWidthClass="max-w-lg"
+      >
+        {enrolledCreds && (
+          <div className="space-y-4">
+            <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-4 space-y-1.5 text-xs text-emerald-950">
+              <p className="font-bold text-sm text-emerald-800">{enrolledCreds.studentName} is now officially registered!</p>
+              <p><strong>Class / Section:</strong> {enrolledCreds.className} - Sec {enrolledCreds.sectionName}</p>
+              <p><strong>Student ID:</strong> <span className="font-mono font-bold">{enrolledCreds.studentId}</span> • <strong>Adm No:</strong> {enrolledCreds.admissionNumber}</p>
+              <p><strong>Assigned Roll No:</strong> <span className="font-bold text-orange-700">{enrolledCreds.rollNumber}</span></p>
+            </div>
+
+            <div className="rounded-xl bg-orange-50 border border-orange-200 p-4 space-y-2 text-xs">
+              <p className="font-bold text-orange-800 uppercase tracking-wide">One-Time Login Credentials</p>
+              <p><strong>Login ID (Email):</strong> <span className="font-mono font-bold text-navy-900">{enrolledCreds.email}</span></p>
+              <p><strong>Temporary Password:</strong> <span className="font-mono font-bold text-orange-700 text-sm">{enrolledCreds.temporaryPassword}</span></p>
+              <p className="text-[11px] text-slate-600">Student must change this temporary password on first login (valid 72 hours).</p>
+            </div>
+
+            <div className="flex flex-wrap gap-2 justify-end pt-1">
+              <Button size="sm" variant="outline" onClick={() => downloadEnrolledSlipPdf(enrolledCreds)}>
+                <FileDown className="w-3.5 h-3.5" /> Credentials Slip PDF
+              </Button>
+              {enrolledCreds.studentObjectId && (
+                <Button size="sm" variant="outline" onClick={() => downloadProtectedFile(`/students/${enrolledCreds.studentObjectId}/id-card-pdf`, `StudentID-${enrolledCreds.studentId}.pdf`)}>
+                  <Download className="w-3.5 h-3.5" /> ID Card PDF
+                </Button>
+              )}
+              {enrolledCreds.guardianPhone && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const ph = String(enrolledCreds.guardianPhone).replace(/\D/g, '').replace(/^(\d{10})$/, '91$1');
+                    const msg = `Congratulations! Admission confirmed at ShikshaSetu.\nStudent: ${enrolledCreds.studentName}\nClass: ${enrolledCreds.className} - Sec ${enrolledCreds.sectionName}\nRoll No: ${enrolledCreds.rollNumber}\nStudent ID: ${enrolledCreds.studentId}\nLogin URL: ${window.location.origin}/login\nLogin ID: ${enrolledCreds.email}\nTemp Password: ${enrolledCreds.temporaryPassword}\n(Change password on first login)`;
+                    window.open(`https://wa.me/${ph}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" /> Share on WhatsApp
+                </button>
+              )}
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  navigator.clipboard?.writeText(`Student ID: ${enrolledCreds.studentId}\nRoll No: ${enrolledCreds.rollNumber}\nEmail: ${enrolledCreds.email}\nTemp Password: ${enrolledCreds.temporaryPassword}`);
+                  toast.success('Credentials copied!');
+                }}
+              >
+                <Copy className="w-3.5 h-3.5" /> Copy
+              </Button>
+              <Button size="sm" onClick={() => setEnrolledCreds(null)}>Done</Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };

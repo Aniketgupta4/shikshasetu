@@ -125,6 +125,8 @@ router.delete('/teachers/:id', authenticate, authorize('super_admin'), dhCtrl.de
 
 // Students
 router.get('/students/bulk/id-cards-pdf', authenticate, authorize('super_admin', 'teacher'), opsCtrl.downloadBulkStudentIdCardsPdf);
+router.post('/students/auto-roll-numbers', authenticate, authorize('super_admin'), studentCtrl.autoAssignRollNumbers);
+router.post('/students/credentials-slip-pdf', authenticate, authorize('super_admin'), studentCtrl.downloadCredentialsSlipPdf);
 router.get('/students', authenticate, authorize('super_admin', 'teacher', 'parent', 'student'), studentCtrl.listStudents);
 router.get('/students/:id', authenticate, authorize('super_admin', 'teacher', 'parent', 'student'), studentCtrl.getStudent);
 router.get('/students/:id/pdf', authenticate, authorize('super_admin', 'teacher', 'parent', 'student'), studentCtrl.downloadStudentPdf);

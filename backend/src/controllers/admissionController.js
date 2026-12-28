@@ -294,39 +294,90 @@ export const updateAdmissionStatus = asyncHandler(async (req, res) => {
 });
 
 export const enrollAdmission = asyncHandler(async (req, res) => {
-  const { sectionId, rollNumber } = req.body;
+  const { sectionId, rollNumber, approveFirst } = req.body;
   const app = await AdmissionApplication.findOne({ _id: req.params.id, schoolId: req.schoolId });
   if (!app) throw new ApiError(404, 'Application not found.');
-  if (app.status !== 'Approved') {
-    throw new ApiError(400, 'Only Approved admission applications can be converted into enrolled students.');
-  }
   if (app.enrolledStudentId) {
     throw new ApiError(409, 'This application has already been enrolled.');
   }
+  if (app.status !== 'Approved' && approveFirst !== true) {
+    throw new ApiError(400, 'Only Approved admission applications can be converted into enrolled students.');
+  }
 
-  const section = await Section.findOne({ _id: sectionId, schoolId: req.schoolId, classId: app.requestedClassId });
-  if (!section) throw new ApiError(404, 'Selected section not found for the requested class.');
+  // If 1-click Approve & Register is used, record approval first
+  if (app.status !== 'Approved' && approveFirst === true) {
+    app.status = 'Approved';
+    app.reviewedBy = req.user._id;
+    app.reviewedAt = new Date();
+    app.history.push({
+      status: 'Approved',
+      remarks: req.body.remarks || 'Approved for immediate registration & enrollment',
+      changedBy: req.user._id,
+      changedByName: req.user.name,
+    });
+  }
 
+  // Pick requested section OR automatically pick first available section of requested class
+  const section = sectionId
+    ? await Section.findOne({ _id: sectionId, schoolId: req.schoolId, classId: app.requestedClassId })
+    : await Section.findOne({ schoolId: req.schoolId, classId: app.requestedClassId }).sort({ name: 1 });
+  if (!section) throw new ApiError(404, 'No section found for the requested class. Please create a section first.');
+
+  const classDoc = await ClassModel.findById(app.requestedClassId).select('name').lean();
   const studentId = await generateStudentId(req.schoolId);
   const admissionNumber = await generateAdmissionNumber(req.schoolId);
 
-  // Create student login account if school enabled student portal and email exists
-  let studentUserId = null;
-  if (app.email) {
-    const existingEmail = await User.findOne({ schoolId: req.schoolId, email: app.email.toLowerCase() });
-    if (!existingEmail) {
-      const passwordHash = await User.hashPassword(`Student@${new Date(app.dateOfBirth).getFullYear()}`);
-      const stuUser = await User.create({
-        schoolId: req.schoolId,
-        name: app.studentName,
-        email: `${studentId.toLowerCase()}@student.shikshasetu.edu`,
-        phone: app.mobileNumber,
-        passwordHash,
-        role: 'student',
-        mustChangePassword: true,
-      });
-      studentUserId = stuUser._id;
+  // Auto-assign next sequential Roll Number if left blank
+  let finalRoll = String(rollNumber || '').trim();
+  if (!finalRoll) {
+    const existingRolls = await Student.find({
+      schoolId: req.schoolId,
+      classId: app.requestedClassId,
+      sectionId: section._id,
+      sessionId: app.sessionId,
+      status: 'active',
+    })
+      .select('rollNumber')
+      .lean();
+    let maxRoll = 0;
+    for (const r of existingRolls) {
+      const n = parseInt(String(r.rollNumber || '').replace(/\D/g, ''), 10);
+      if (!Number.isNaN(n) && n > maxRoll) maxRoll = n;
     }
+    finalRoll = String(maxRoll + 1);
+  }
+
+  // ALWAYS auto-create Student Login ID & Temporary Password (never requires email!)
+  const loginEmail = `${studentId.toLowerCase()}@student.shikshasetu.edu`;
+  const temporaryPassword = `SS@${crypto.randomBytes(3).toString('hex').toUpperCase()}9`;
+  let studentUserId = null;
+  let credentials = null;
+
+  const existingLogin = await User.findOne({ email: loginEmail });
+  if (!existingLogin) {
+    const passwordHash = await User.hashPassword(temporaryPassword);
+    const stuUser = await User.create({
+      schoolId: req.schoolId,
+      name: app.studentName,
+      email: loginEmail,
+      phone: app.mobileNumber,
+      passwordHash,
+      role: 'student',
+      mustChangePassword: true,
+      tempPasswordExpiresAt: new Date(Date.now() + 72 * 60 * 60 * 1000),
+    });
+    studentUserId = stuUser._id;
+    credentials = {
+      email: loginEmail,
+      temporaryPassword,
+      studentId,
+      admissionNumber,
+      studentName: app.studentName,
+      className: classDoc?.name || '',
+      sectionName: section.name,
+      rollNumber: finalRoll,
+      guardianPhone: app.mobileNumber,
+    };
   }
 
   const student = await Student.create({
@@ -350,7 +401,7 @@ export const enrollAdmission = asyncHandler(async (req, res) => {
     sectionId: section._id,
     sessionId: app.sessionId,
     stream: app.stream || section.stream || 'General',
-    rollNumber: rollNumber || '',
+    rollNumber: finalRoll,
     previousSchool: app.previousSchool,
     previousClass: app.previousClass,
     verified: true,
@@ -361,14 +412,14 @@ export const enrollAdmission = asyncHandler(async (req, res) => {
         classId: app.requestedClassId,
         sectionId: section._id,
         stream: app.stream || 'General',
-        rollNumber: rollNumber || '',
+        rollNumber: finalRoll,
         status: 'enrolled',
       },
     ],
     timeline: [
       {
         action: 'Enrolled from Online Admission',
-        note: `Application ${app.applicationId} approved & enrolled into Section ${section.name}`,
+        note: `Application ${app.applicationId} approved & enrolled into Section ${section.name} (Roll No: ${finalRoll})`,
         actorId: req.user._id,
       },
     ],
@@ -390,7 +441,7 @@ export const enrollAdmission = asyncHandler(async (req, res) => {
       schoolId: req.schoolId,
       userIds: [app.parentUserId],
       title: `Admission Confirmed & Enrolled!`,
-      message: `${app.studentName} is officially enrolled. Student ID: ${studentId}, Admission No: ${admissionNumber}.`,
+      message: `${app.studentName} is officially enrolled. Student ID: ${studentId}, Roll No: ${finalRoll}, Admission No: ${admissionNumber}.`,
       type: 'admission',
       link: `/parent/child-profile`,
     });
@@ -401,7 +452,7 @@ export const enrollAdmission = asyncHandler(async (req, res) => {
   app.assignedSectionId = section._id;
   app.history.push({
     status: 'Enrolled',
-    remarks: `Converted to Student ${studentId} (Section ${section.name})`,
+    remarks: `Converted to Student ${studentId} (Section ${section.name}, Roll No: ${finalRoll})`,
     changedBy: req.user._id,
     changedByName: req.user.name,
   });
@@ -412,8 +463,13 @@ export const enrollAdmission = asyncHandler(async (req, res) => {
     action: 'ADMISSION_ENROLLED',
     entityType: 'AdmissionApplication',
     entityId: app._id,
-    details: { applicationId: app.applicationId, studentId, admissionNumber, sectionId },
+    details: { applicationId: app.applicationId, studentId, admissionNumber, sectionId: section._id, rollNumber: finalRoll },
   });
 
-  return sendSuccess(res, { application: app, student }, `Student enrolled successfully with ID ${studentId}.`, 201);
+  return sendSuccess(
+    res,
+    { application: app, student, credentials },
+    `Student registered! ID: ${studentId} • Roll No: ${finalRoll}`,
+    201
+  );
 });
