@@ -150,21 +150,44 @@ export const OnlineExamsPage: React.FC = () => {
   useEffect(() => {
     loadData();
     if (isStaff) {
-      Promise.all([
-        api.get('/academic/classes'),
-        api.get('/academic/sections'),
-        api.get('/academic/subjects'),
-        api.get('/academic/sessions'),
-      ]).then(([c, sec, sub, ses]) => {
-        setClasses(c.data.data || []);
-        setSections(sec.data.data || []);
-        setSubjects(sub.data.data || []);
-        setSessions(ses.data.data || []);
-        const cur = (ses.data.data || []).find((x: any) => x.isCurrent);
-        if (cur) setForm((p: any) => ({ ...p, sessionId: cur._id }));
-      });
+      if (user?.role === 'teacher') {
+        api.get('/teachers/me/classes').then((r) => {
+          const assigns = r.data.data?.assignments || [];
+          const uniqueClasses = Array.from(new Map(assigns.filter((a: any) => a.classId?._id).map((a: any) => [a.classId._id, a.classId])).values());
+          const uniqueSections = Array.from(new Map(assigns.filter((a: any) => a.sectionId?._id).map((a: any) => [a.sectionId._id, { ...a.sectionId, classId: a.classId }])).values());
+          const uniqueSubjects = Array.from(new Map(assigns.filter((a: any) => a.subjectId?._id).map((a: any) => [a.subjectId._id, a.subjectId])).values());
+          const uniqueSessions = Array.from(new Map(assigns.filter((a: any) => a.sessionId?._id).map((a: any) => [a.sessionId._id, a.sessionId])).values());
+          setClasses(uniqueClasses as any[]);
+          setSections(uniqueSections as any[]);
+          setSubjects(uniqueSubjects as any[]);
+          if (uniqueSessions.length) {
+            setSessions(uniqueSessions as any[]);
+            setForm((p: any) => ({ ...p, sessionId: p.sessionId || (uniqueSessions[0] as any)._id }));
+          } else {
+            api.get('/academic/sessions').then((s) => {
+              setSessions(s.data.data || []);
+              const cur = (s.data.data || []).find((x: any) => x.isCurrent);
+              if (cur) setForm((p: any) => ({ ...p, sessionId: p.sessionId || cur._id }));
+            });
+          }
+        });
+      } else {
+        Promise.all([
+          api.get('/academic/classes'),
+          api.get('/academic/sections'),
+          api.get('/academic/subjects'),
+          api.get('/academic/sessions'),
+        ]).then(([c, sec, sub, ses]) => {
+          setClasses(c.data.data || []);
+          setSections(sec.data.data || []);
+          setSubjects(sub.data.data || []);
+          setSessions(ses.data.data || []);
+          const cur = (ses.data.data || []).find((x: any) => x.isCurrent);
+          if (cur) setForm((p: any) => ({ ...p, sessionId: cur._id }));
+        });
+      }
     }
-  }, [loadData, isStaff]);
+  }, [loadData, isStaff, user?.role]);
 
   // Countdown timer & auto-submit when live test active
   useEffect(() => {
@@ -242,6 +265,7 @@ export const OnlineExamsPage: React.FC = () => {
       await api.post('/online-tests', {
         ...form,
         sectionId: form.sectionId || null,
+        isFeaturedOnHomepage: user?.role === 'super_admin' ? form.isFeaturedOnHomepage : false,
         totalMarks,
         passingMarks: Number(form.passingMarks) || Math.ceil(totalMarks * 0.33),
         questions: cleanQuestions.map((q: any) => ({
@@ -564,8 +588,18 @@ export const OnlineExamsPage: React.FC = () => {
       )}
 
       {/* Create Test Modal */}
-      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Create Online Examination & Question Paper" maxWidthClass="max-w-4xl">
+      <Modal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title={user?.role === 'super_admin' ? 'Create Online / Global Examination' : 'Create Class-Wise Online Test'}
+        maxWidthClass="max-w-4xl"
+      >
         <form onSubmit={handleCreateTest} className="space-y-4">
+          {user?.role === 'teacher' && (
+            <div className="p-2.5 rounded-xl bg-blue-50 border border-blue-200 text-[11.5px] font-medium text-blue-900">
+              Class-Wise Test Only: Global / Special / All-Sections tests can only be created by the Headmaster.
+            </div>
+          )}
           <div className="grid sm:grid-cols-2 gap-3">
             <Field label="Title (English)" required><input className={inputCls} required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></Field>
             <Field label="Title (Hindi)"><input className={inputCls} value={form.titleHi} onChange={(e) => setForm({ ...form, titleHi: e.target.value })} /></Field>
@@ -575,10 +609,10 @@ export const OnlineExamsPage: React.FC = () => {
                 {classes.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}
               </select>
             </Field>
-            <Field label="Section (optional)">
-              <select className={inputCls} value={form.sectionId} onChange={(e) => setForm({ ...form, sectionId: e.target.value })}>
-                <option value="">All Sections</option>
-                {sections.filter((s) => s.classId?._id === form.classId).map((s) => <option key={s._id} value={s._id}>Sec {s.name}</option>)}
+            <Field label={user?.role === 'super_admin' ? 'Section (optional — blank for Global/All)' : 'Section'} required={user?.role !== 'super_admin'}>
+              <select className={inputCls} required={user?.role !== 'super_admin'} value={form.sectionId} onChange={(e) => setForm({ ...form, sectionId: e.target.value })}>
+                <option value="">{user?.role === 'super_admin' ? 'All Sections (Global)' : 'Select Section'}</option>
+                {sections.filter((s) => (s.classId?._id || s.classId) === form.classId).map((s) => <option key={s._id} value={s._id}>Sec {s.name}</option>)}
               </select>
             </Field>
             <Field label={user?.role === 'super_admin' ? 'Subject (Optional — blank for Special Test)' : 'Subject'} required={user?.role !== 'super_admin'}>
@@ -599,7 +633,9 @@ export const OnlineExamsPage: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap gap-4 text-xs">
-            <label className="flex items-center gap-2"><input type="checkbox" checked={form.isFeaturedOnHomepage} onChange={(e) => setForm({ ...form, isFeaturedOnHomepage: e.target.checked })} /> Feature on Public Homepage</label>
+            {user?.role === 'super_admin' && (
+              <label className="flex items-center gap-2"><input type="checkbox" checked={form.isFeaturedOnHomepage} onChange={(e) => setForm({ ...form, isFeaturedOnHomepage: e.target.checked })} /> Feature on Public Homepage (Global)</label>
+            )}
             <select className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs" value={form.publishMode} onChange={(e) => setForm({ ...form, publishMode: e.target.value })}>
               <option value="manual">Manual Result Publication</option>
               <option value="immediate">Immediate (Objective Only)</option>

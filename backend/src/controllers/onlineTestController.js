@@ -129,16 +129,26 @@ export const createOnlineTest = asyncHandler(async (req, res) => {
     title, titleHi, description, instructions, sessionId, classId, sectionId,
     subjectId, assignedTeacherId, startTime, endTime, durationMinutes,
     totalMarks, passingMarks, negativeMarking, publishMode, status,
-    isFeaturedOnHomepage, questions,
+    isFeaturedOnHomepage, questions, isSpecialTest: reqSpecial,
   } = req.body;
 
+  const cleanSectionId = sectionId && String(sectionId).trim() ? sectionId : null;
+  const cleanSubjectId = subjectId && String(subjectId).trim() ? subjectId : null;
+
   if (req.user.role === 'teacher') {
-    if (!subjectId || !teacherHasSubjectAccess(req.teacherProfile, classId, sectionId || undefined, subjectId)) {
-      throw new ApiError(403, 'You can only create tests for your assigned classes and subjects.');
+    if (reqSpecial === true || !cleanSubjectId) {
+      throw new ApiError(403, 'Only the Headmaster can create global / special tests. Teachers can create normal class-wise subject tests only.');
+    }
+    if (!classId || !cleanSectionId) {
+      throw new ApiError(403, 'Only the Headmaster can create global / all-sections tests. Please select your assigned class and section.');
+    }
+    if (!teacherHasSubjectAccess(req.teacherProfile, classId, cleanSectionId, cleanSubjectId)) {
+      throw new ApiError(403, 'You can only create tests for your assigned class, section, and subject.');
     }
   }
-  const cleanSubjectId = subjectId && String(subjectId).trim() ? subjectId : null;
-  const isSpecialTest = req.user.role === 'super_admin' && !cleanSubjectId;
+
+  const isSpecialTest = req.user.role === 'super_admin' && (!cleanSubjectId || reqSpecial === true);
+  const finalFeatured = req.user.role === 'super_admin' ? isFeaturedOnHomepage !== false : false;
 
   const computedTotal = Array.isArray(questions) && questions.length
     ? questions.reduce((s, q) => s + Number(q.marks || 0), 0)
@@ -155,7 +165,7 @@ export const createOnlineTest = asyncHandler(async (req, res) => {
     schoolId: req.schoolId,
     sessionId,
     classId,
-    sectionId: sectionId || null,
+    sectionId: cleanSectionId,
     subjectId: cleanSubjectId,
     isSpecialTest,
     title,
@@ -172,7 +182,7 @@ export const createOnlineTest = asyncHandler(async (req, res) => {
     negativeMarking: Number(negativeMarking) || 0,
     publishMode: publishMode || 'manual',
     status: status || 'scheduled',
-    isFeaturedOnHomepage: isFeaturedOnHomepage !== false,
+    isFeaturedOnHomepage: finalFeatured,
     questions: questions || [],
   });
 
@@ -209,6 +219,17 @@ export const updateOnlineTest = asyncHandler(async (req, res) => {
   const updates = { ...req.body };
   delete updates._id;
   delete updates.schoolId;
+  if (req.user.role === 'teacher') {
+    // Teachers cannot convert class-wise tests into global / homepage-featured special tests
+    delete updates.isSpecialTest;
+    delete updates.isFeaturedOnHomepage;
+    if ('sectionId' in updates && !updates.sectionId) {
+      throw new ApiError(403, 'Only the Headmaster can create global / all-sections tests.');
+    }
+    if ('subjectId' in updates && !updates.subjectId) {
+      throw new ApiError(403, 'Only the Headmaster can create global / special tests without a subject.');
+    }
+  }
   if (Array.isArray(updates.questions) && updates.questions.length) {
     updates.totalMarks = updates.questions.reduce((s, q) => s + Number(q.marks || 0), 0);
   }
