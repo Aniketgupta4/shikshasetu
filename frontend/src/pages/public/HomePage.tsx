@@ -340,38 +340,76 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* ===================================================
-          4. "WHY WE EDUCATE" SPLIT CALLOUT (mirrors Screenshot 4)
+          4. "WHY WE EDUCATE" SPLIT CALLOUT
           =================================================== */}
-      <section className="max-w-7xl mx-auto px-4 py-16 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center dock-safe">
-        <div className="lg:col-span-5">
-          <div className="bg-white rounded-3xl p-8 sm:p-10 shadow-[0_14px_40px_rgba(11,31,58,0.08)] border border-orange-100 text-center space-y-4">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 text-orange-700 text-[10px] font-bold uppercase tracking-widest">
-              <span className="w-1.5 h-1.5 rounded-full bg-orange-500" /> {pickLang(homepage?.missionBadge, homepage?.missionBadgeHi, lang) || (lang === 'hi' ? 'नींव से उत्कृष्टता तक' : 'FOUNDATION TO EXCELLENCE')}
-            </span>
-            <h3 className="text-3xl sm:text-4xl font-extrabold italic leading-tight text-navy-900">
-              {lang === 'hi' ? 'भारत की' : (homepage?.missionQuotePrefix || 'Shaping')}{' '}
-              <span className="text-orange-600 block">{lang === 'hi' ? 'अगली पीढ़ी का' : (homepage?.missionQuoteOrange || "India's Next")}</span>
-              {lang === 'hi' ? 'निर्माण' : (homepage?.missionQuoteSuffix || 'Generation')}
-            </h3>
-            <div className="w-36 h-1.5 rounded-full bg-gradient-to-r from-orange-500 to-amber-300 mx-auto" />
+      <section className="bg-gradient-to-b from-white via-orange-50/35 to-white py-16 lg:py-20">
+        <div className="max-w-7xl mx-auto px-4 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center dock-safe">
+          <div className="lg:col-span-5">
+            <div className="relative bg-gradient-to-br from-navy-900 via-navy-900 to-[#16365e] rounded-3xl p-8 sm:p-10 shadow-[0_20px_50px_rgba(11,31,58,0.16)] border border-orange-500/20 text-center space-y-5 overflow-hidden">
+              <div className="absolute -top-14 -right-14 w-44 h-44 rounded-full bg-orange-500/20 blur-2xl pointer-events-none" />
+              <div className="absolute -bottom-16 -left-16 w-40 h-40 rounded-full bg-amber-400/10 blur-2xl pointer-events-none" />
+              <div className="relative space-y-4">
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-orange-500/20 border border-orange-400/40 text-orange-200 text-[10px] font-bold uppercase tracking-[0.16em]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-orange-400" />
+                  {pickLang(homepage?.missionBadge, homepage?.missionBadgeHi, lang) || (lang === 'hi' ? 'नींव से उत्कृष्टता तक' : 'FOUNDATION TO EXCELLENCE')}
+                </span>
+                <h3 className="text-3xl sm:text-4xl font-extrabold italic leading-[1.15] text-white">
+                  {lang === 'hi' ? 'भारत की' : (homepage?.missionQuotePrefix || 'Shaping')}{' '}
+                  <span className="text-orange-400 block my-0.5">{lang === 'hi' ? 'अगली पीढ़ी का' : (homepage?.missionQuoteOrange || "India's Next")}</span>
+                  {lang === 'hi' ? 'निर्माण' : (homepage?.missionQuoteSuffix || 'Generation')}
+                </h3>
+                <div className="w-28 h-1.5 rounded-full bg-gradient-to-r from-orange-500 via-amber-400 to-emerald-400 mx-auto" />
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-300 pt-1">
+                  {tr('classesRange')} • {lang === 'hi' ? 'मूल्य आधारित शिक्षा' : 'Values • Discipline • Growth'}
+                </p>
+              </div>
+            </div>
           </div>
-        </div>
-        <div className="lg:col-span-7 space-y-4">
-          <div className="w-12 h-1 rounded-full bg-orange-500" />
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-navy-900 leading-tight">
-            {pickLang(homepage?.missionHeading, homepage?.missionHeadingHi, lang) || (lang === 'hi' ? 'हम क्यों' : 'Why We')}{' '}
-            <span className="text-orange-600 block sm:inline">{pickLang(homepage?.missionHeadingOrange, homepage?.missionHeadingOrangeHi, lang) || (lang === 'hi' ? 'शिक्षित करते हैं' : 'Educate')}</span>
-          </h2>
-          <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl">
-            {pickLang(homepage?.missionText, homepage?.missionTextHi, lang)}
-          </p>
-          <div className="pt-2">
-            <Link
-              to={homepage?.missionCtaLink || '/classes-facilities'}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-orange-600 hover:bg-orange-700 text-white text-sm font-bold shadow-[0_6px_18px_rgba(234,88,12,0.25)] transition"
-            >
-              {pickLang(homepage?.missionCtaText, homepage?.missionCtaTextHi, lang) || tr('exploreAllFacilities')} <ArrowRight className="w-4 h-4" />
-            </Link>
+
+          <div className="lg:col-span-7 space-y-5">
+            <div className="inline-flex items-center gap-2">
+              <span className="w-10 h-1 rounded-full bg-orange-500" />
+              <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-orange-600">
+                {lang === 'hi' ? 'हमारा उद्देश्य' : 'OUR VISION & MISSION'}
+              </span>
+            </div>
+            <h2 className="text-3xl sm:text-4xl font-extrabold text-navy-900 leading-tight">
+              {pickLang(homepage?.missionHeading, homepage?.missionHeadingHi, lang) || (lang === 'hi' ? 'हम क्यों' : 'Why We')}{' '}
+              <span className="text-orange-600">{pickLang(homepage?.missionHeadingOrange, homepage?.missionHeadingOrangeHi, lang) || (lang === 'hi' ? 'शिक्षित करते हैं' : 'Educate')}</span>
+            </h2>
+            <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl">
+              {pickLang(homepage?.missionText, homepage?.missionTextHi, lang)}
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+              {[
+                { icon: <FlaskConical className="w-4 h-4" />, label: lang === 'hi' ? 'आधुनिक लैब एवं स्मार्ट कक्षाएँ' : 'Labs & Smart Classrooms' },
+                { icon: <Award className="w-4 h-4" />, label: lang === 'hi' ? 'बोर्ड परीक्षा की सशक्त तैयारी' : 'Board Exam Excellence' },
+                { icon: <ShieldCheck className="w-4 h-4" />, label: lang === 'hi' ? 'पारदर्शी डिजिटल प्रशासन' : 'Transparent Governance' },
+              ].map((item, idx) => (
+                <div key={idx} className="flex items-center gap-2.5 p-3 rounded-2xl bg-white border border-orange-100 shadow-xs">
+                  <span className="w-8 h-8 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
+                    {item.icon}
+                  </span>
+                  <span className="text-xs font-bold text-navy-900 leading-snug">{item.label}</span>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 pt-2">
+              <Link
+                to={homepage?.missionCtaLink || '/classes-facilities'}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-orange-600 hover:bg-orange-700 text-white text-sm font-bold shadow-[0_6px_18px_rgba(234,88,12,0.25)] transition"
+              >
+                {pickLang(homepage?.missionCtaText, homepage?.missionCtaTextHi, lang) || tr('exploreAllFacilities')} <ArrowRight className="w-4 h-4" />
+              </Link>
+              <Link
+                to="/about"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-full border border-slate-300 bg-white hover:border-orange-300 hover:text-orange-700 text-navy-900 text-sm font-bold transition"
+              >
+                {lang === 'hi' ? 'विद्यालय के बारे में' : 'About Our School'}
+              </Link>
+            </div>
           </div>
         </div>
       </section>
@@ -430,70 +468,146 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* ===================================================
-          6. RECORDS & ACHIEVEMENTS (mirrors Screenshot 6!)
+          6. RECORDS & ACHIEVEMENTS
           =================================================== */}
-      <section className="max-w-7xl mx-auto px-4 py-16 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center dock-safe">
-        <div className="lg:col-span-6 space-y-5">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 text-orange-700 text-[10px] font-bold uppercase tracking-widest">
-            <span className="w-1.5 h-1.5 rounded-full bg-orange-500" /> {lang === 'hi' ? 'हमारा प्रभाव' : (homepage?.achievementsEyebrow || 'OUR IMPACT')}
-          </span>
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-navy-900 leading-tight">
-            {pickLang(homepage?.achievementsHeading, homepage?.achievementsHeadingHi, lang) || (lang === 'hi' ? 'उपलब्धियाँ एवं' : 'Records &')}{' '}
-            <span className="text-orange-600 block">{pickLang(homepage?.achievementsHighlight, homepage?.achievementsHighlightHi, lang) || (lang === 'hi' ? 'गौरव' : 'Achievements')}</span>
-          </h2>
-          <p className="text-sm text-slate-600 leading-relaxed max-w-lg">{pickLang(homepage?.achievementsSubtext, homepage?.achievementsSubtextHi, lang)}</p>
+      <section className="max-w-7xl mx-auto px-4 py-16 lg:py-20 dock-safe">
+        {(() => {
+          const rawSub = pickLang(homepage?.achievementsSubtext, homepage?.achievementsSubtextHi, lang) || '';
+          const cleanSub =
+            !rawSub || /Headmaster\s*(?:→|->)|Website Management|Add real school achievements/i.test(rawSub)
+              ? lang === 'hi'
+                ? 'हमारे विद्यार्थियों और शिक्षकों की शैक्षणिक, वैज्ञानिक, खेल एवं सांस्कृतिक उपलब्धियाँ हमारे विद्यालय की गौरवशाली पहचान हैं।'
+                : 'Celebrating academic milestones, science innovations, sports honors, and student excellence across our school community.'
+              : rawSub;
+          const isSingle = Boolean(featuredAchievement) && secondaryAchievements.length === 0;
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-            {(homepage?.impactStats || []).slice(0, 4).map((st: any, i: number) => {
-              const t = statTones[st.tone] || statTones.orange;
-              return (
-                <div key={i} className={`rounded-2xl p-4 border text-center space-y-1.5 ${t.bg}`}>
-                  <Award className={`w-5 h-5 mx-auto ${t.icon}`} />
-                  <p className="text-xl font-extrabold text-navy-900 tabular-nums">{st.value}</p>
-                  <p className="text-[11px] font-semibold text-slate-600 leading-snug">{pickLang(st.label, st.labelHi, lang)}</p>
-                  <div className={`w-7 h-1 rounded-full mx-auto ${t.bar}`} />
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {featuredAchievement && (
-            <div className="bg-navy-900 text-white rounded-3xl overflow-hidden shadow-lg flex flex-col justify-between">
-              {featuredAchievement.imageUrl && (
-                <div className="aspect-[4/3] overflow-hidden">
-                  <img src={resolveMediaUrl(featuredAchievement.imageUrl)} alt={featuredAchievement.title} className="w-full h-full object-cover" />
-                </div>
-              )}
-              <div className="p-5 space-y-2">
-                <span className="inline-block px-2.5 py-0.5 rounded-full bg-orange-500 text-white text-[10px] font-bold uppercase">
-                  {featuredAchievement.badgeText}
+          return (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+              <div className="lg:col-span-5 space-y-5">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 border border-orange-200/80 text-orange-700 text-[10px] font-bold uppercase tracking-[0.14em]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-orange-500" />
+                  {lang === 'hi' ? 'हमारा प्रभाव' : (homepage?.achievementsEyebrow || 'OUR IMPACT')}
                 </span>
-                <h3 className="font-bold text-base leading-snug">{featuredAchievement.title}</h3>
-                <p className="text-xs text-slate-300 leading-relaxed">{featuredAchievement.description}</p>
-              </div>
-            </div>
-          )}
-          <div className="space-y-4">
-            {secondaryAchievements.map((ach: any) => (
-              <div key={ach._id} className="bg-navy-900 text-white rounded-3xl overflow-hidden shadow-md">
-                {ach.imageUrl && (
-                  <div className="h-28 overflow-hidden">
-                    <img src={resolveMediaUrl(ach.imageUrl)} alt={ach.title} className="w-full h-full object-cover" />
+                <h2 className="text-3xl sm:text-4xl font-extrabold text-navy-900 leading-tight">
+                  {pickLang(homepage?.achievementsHeading, homepage?.achievementsHeadingHi, lang) || (lang === 'hi' ? 'उपलब्धियाँ एवं' : 'Records &')}{' '}
+                  <span className="text-orange-600 block">
+                    {pickLang(homepage?.achievementsHighlight, homepage?.achievementsHighlightHi, lang) || (lang === 'hi' ? 'गौरव' : 'Achievements')}
+                  </span>
+                </h2>
+                <p className="text-sm sm:text-[15px] text-slate-600 leading-relaxed max-w-lg">{cleanSub}</p>
+
+                {(homepage?.impactStats || []).length > 0 && (
+                  <div className="grid grid-cols-2 gap-3 pt-1">
+                    {(homepage?.impactStats || []).slice(0, 4).map((st: any, i: number) => {
+                      const t = statTones[st.tone] || statTones.orange;
+                      return (
+                        <div key={i} className={`rounded-2xl p-4 border text-center space-y-1.5 ${t.bg}`}>
+                          <Award className={`w-5 h-5 mx-auto ${t.icon}`} />
+                          <p className="text-xl font-extrabold text-navy-900 tabular-nums">{st.value}</p>
+                          <p className="text-[11px] font-semibold text-slate-600 leading-snug">{pickLang(st.label, st.labelHi, lang)}</p>
+                          <div className={`w-7 h-1 rounded-full mx-auto ${t.bar}`} />
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
-                <div className="p-4 space-y-1.5">
-                  <span className="inline-block px-2.5 py-0.5 rounded-full bg-orange-500/90 text-white text-[10px] font-bold uppercase">
-                    {ach.badgeText}
-                  </span>
-                  <h3 className="font-bold text-sm leading-snug">{ach.title}</h3>
-                  <p className="text-[11px] text-slate-300 line-clamp-2">{ach.description}</p>
+
+                <div className="pt-1 flex flex-wrap gap-3">
+                  <Link
+                    to="/alumni"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-navy-900 hover:bg-orange-600 text-white text-xs font-bold transition"
+                  >
+                    {lang === 'hi' ? 'टॉपर्स एवं पूर्व छात्र' : 'Toppers & Alumni'} <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                  <Link
+                    to="/gallery"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-slate-300 hover:border-orange-300 text-navy-900 text-xs font-bold transition"
+                  >
+                    {lang === 'hi' ? 'फ़ोटो गैलरी' : 'View Gallery'}
+                  </Link>
                 </div>
               </div>
-            ))}
-          </div>
-        </div>
+
+              <div className="lg:col-span-7">
+                {!featuredAchievement ? (
+                  <div className="rounded-3xl bg-gradient-to-br from-orange-50/70 to-slate-50 border border-dashed border-orange-200 p-10 text-center space-y-2">
+                    <Trophy className="w-9 h-9 text-orange-400 mx-auto" />
+                    <p className="text-sm font-bold text-navy-900">
+                      {lang === 'hi' ? 'विद्यालय की उपलब्धियाँ जल्द साझा की जाएंगी' : 'School Milestones Coming Soon'}
+                    </p>
+                  </div>
+                ) : isSingle ? (
+                  <div className="bg-navy-900 text-white rounded-3xl overflow-hidden shadow-[0_20px_50px_rgba(11,31,58,0.16)] border border-orange-500/20 grid sm:grid-cols-12 items-stretch">
+                    {featuredAchievement.imageUrl && (
+                      <div className="sm:col-span-6 aspect-[4/3] sm:aspect-auto min-h-[240px] overflow-hidden bg-slate-800">
+                        <img
+                          src={resolveMediaUrl(featuredAchievement.imageUrl)}
+                          alt={featuredAchievement.title}
+                          className="w-full h-full object-cover hover:scale-105 transition duration-500"
+                        />
+                      </div>
+                    )}
+                    <div className={`${featuredAchievement.imageUrl ? 'sm:col-span-6' : 'sm:col-span-12'} p-7 sm:p-8 flex flex-col justify-center space-y-4 relative overflow-hidden`}>
+                      <div className="absolute -right-12 -bottom-12 w-36 h-36 rounded-full bg-orange-500/15 blur-2xl pointer-events-none" />
+                      <div className="relative space-y-3">
+                        <div className="flex items-center gap-2.5">
+                          <span className="w-9 h-9 rounded-xl bg-orange-500/20 border border-orange-400/40 text-orange-300 flex items-center justify-center shrink-0">
+                            <Trophy className="w-4 h-4" />
+                          </span>
+                          <span className="px-3 py-1 rounded-full bg-orange-500 text-white text-[10px] font-bold uppercase tracking-wider">
+                            {featuredAchievement.badgeText || (lang === 'hi' ? 'उपलब्धि' : 'HONOR')}
+                          </span>
+                        </div>
+                        <h3 className="text-xl sm:text-2xl font-extrabold leading-snug text-white">
+                          {featuredAchievement.title}
+                        </h3>
+                        <p className="text-sm text-slate-300 leading-relaxed">
+                          {featuredAchievement.description}
+                        </p>
+                        <div className="w-16 h-1 rounded-full bg-orange-500 pt-0.5" />
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-stretch">
+                    <div className="bg-navy-900 text-white rounded-3xl overflow-hidden shadow-lg flex flex-col justify-between">
+                      {featuredAchievement.imageUrl && (
+                        <div className="aspect-[4/3] overflow-hidden">
+                          <img src={resolveMediaUrl(featuredAchievement.imageUrl)} alt={featuredAchievement.title} className="w-full h-full object-cover" />
+                        </div>
+                      )}
+                      <div className="p-5 space-y-2 flex-1">
+                        <span className="inline-block px-2.5 py-0.5 rounded-full bg-orange-500 text-white text-[10px] font-bold uppercase">
+                          {featuredAchievement.badgeText}
+                        </span>
+                        <h3 className="font-bold text-base leading-snug">{featuredAchievement.title}</h3>
+                        <p className="text-xs text-slate-300 leading-relaxed">{featuredAchievement.description}</p>
+                      </div>
+                    </div>
+                    <div className="space-y-4">
+                      {secondaryAchievements.map((ach: any) => (
+                        <div key={ach._id} className="bg-navy-900 text-white rounded-3xl overflow-hidden shadow-md">
+                          {ach.imageUrl && (
+                            <div className="h-32 overflow-hidden">
+                              <img src={resolveMediaUrl(ach.imageUrl)} alt={ach.title} className="w-full h-full object-cover" />
+                            </div>
+                          )}
+                          <div className="p-4 space-y-1.5">
+                            <span className="inline-block px-2.5 py-0.5 rounded-full bg-orange-500/90 text-white text-[10px] font-bold uppercase">
+                              {ach.badgeText}
+                            </span>
+                            <h3 className="font-bold text-sm leading-snug">{ach.title}</h3>
+                            <p className="text-[11px] text-slate-300 line-clamp-2">{ach.description}</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })()}
       </section>
 
       {/* PYQs & Model Question Papers Hub (Homepage Showcase) */}
