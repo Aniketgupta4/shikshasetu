@@ -1,5 +1,5 @@
-import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import React, { useLayoutEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
   Users,
@@ -245,6 +245,30 @@ const studentNav: NavItem[] = [
   { to: '/student/calendar', label: 'School Calendar', icon: <Calendar className="w-4 h-4" /> },
 ];
 
+const ScrollToTop: React.FC = () => {
+  const { pathname, hash } = useLocation();
+
+  useLayoutEffect(() => {
+    if ('scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual';
+    }
+    if (hash) {
+      const target = document.getElementById(hash.slice(1));
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth' });
+        return;
+      }
+    }
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+    const mainEl = document.querySelector('main');
+    if (mainEl) mainEl.scrollTop = 0;
+  }, [pathname, hash]);
+
+  return null;
+};
+
 export default function App() {
   return (
     <LanguageProvider>
@@ -252,6 +276,7 @@ export default function App() {
         <AuthProvider>
           <CmsProvider>
             <BrowserRouter>
+              <ScrollToTop />
               <Routes>
                 {/* Dynamic Public Website */}
                 <Route element={<PublicLayout />}>
