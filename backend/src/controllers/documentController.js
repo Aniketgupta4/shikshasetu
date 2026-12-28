@@ -1,7 +1,7 @@
 import fs from 'fs';
 import { StudentDocument, AdmissionApplication, Student, School } from '../models/index.js';
 import { savePrivateFile, resolvePrivateFilePath, deletePrivateFile } from '../config/storage.js';
-import { getSignedPrivateUrl } from '../config/cloudinary.js';
+import { getSignedPrivateUrl, getAuthenticatedDeliveryUrl } from '../config/cloudinary.js';
 import { verifyUploadedFileBuffer } from '../middleware/upload.js';
 import { ApiError } from '../utils/ApiError.js';
 import { sendSuccess } from '../utils/ApiResponse.js';
@@ -9,11 +9,24 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { logAudit } from '../utils/audit.js';
 import { teacherHasSectionAccess, isParentLinkedToStudent } from '../middleware/auth.js';
 
+function normalizeDocumentType(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  const valid = ['student_photo', 'previous_marksheet', 'transfer_certificate', 'dob_proof', 'address_proof', 'other'];
+  if (valid.includes(s)) return s;
+  if (s.includes('photo') || s.includes('picture') || s.includes('passport') || s.includes('image')) return 'student_photo';
+  if (s.includes('marksheet') || s.includes('mark sheet') || s.includes('result') || s.includes('report')) return 'previous_marksheet';
+  if (s.includes('transfer') || s === 'tc' || s.includes('(tc)')) return 'transfer_certificate';
+  if (s.includes('birth') || s.includes('dob')) return 'dob_proof';
+  if (s.includes('address') || s.includes('residence') || s.includes('domicile') || s.includes('aadhaar') || s.includes('aadhar')) return 'address_proof';
+  return 'other';
+}
+
 export const uploadDocument = asyncHandler(async (req, res) => {
   verifyUploadedFileBuffer(req.file);
 
-  const { admissionApplicationId, studentId, documentType, applicationCode, mobileNumber } = req.body;
-  if (!documentType) throw new ApiError(400, 'Document type is required.');
+  const { admissionApplicationId, studentId, documentType: rawDocType, applicationCode, mobileNumber } = req.body;
+  if (!rawDocType) throw new ApiError(400, 'Document type is required.');
+  const documentType = normalizeDocumentType(rawDocType);
 
   let targetSchoolId = req.schoolId;
   let linkedApp = null;
@@ -24,8 +37,16 @@ export const uploadDocument = asyncHandler(async (req, res) => {
     if (!linkedApp) throw new ApiError(404, 'Admission application not found.');
 
     if (req.user) {
-      if (req.user.role === 'parent' && String(linkedApp.parentUserId) !== String(req.user._id)) {
-        throw new ApiError(403, 'You may only upload documents for your own application.');
+      if (req.user.role === 'parent') {
+        const ownsApp = linkedApp.parentUserId && String(linkedApp.parentUserId) === String(req.user._id);
+        const matchesCreds =
+          applicationCode &&
+          mobileNumber &&
+          String(linkedApp.applicationId || '').trim() === String(applicationCode).trim() &&
+          String(linkedApp.mobileNumber || '').trim() === String(mobileNumber).trim();
+        if (!ownsApp && !matchesCreds) {
+          throw new ApiError(403, 'You may only upload documents for your own application.');
+        }
       }
       targetSchoolId = req.schoolId;
     } else {
@@ -33,8 +54,8 @@ export const uploadDocument = asyncHandler(async (req, res) => {
       if (
         !applicationCode ||
         !mobileNumber ||
-        linkedApp.applicationId !== String(applicationCode).trim() ||
-        linkedApp.mobileNumber !== String(mobileNumber).trim()
+        String(linkedApp.applicationId || '').trim() !== String(applicationCode).trim() ||
+        String(linkedApp.mobileNumber || '').trim() !== String(mobileNumber).trim()
       ) {
         throw new ApiError(401, 'Authentication or matching application credentials required to upload documents.');
       }
@@ -116,11 +137,18 @@ export const downloadDocument = asyncHandler(async (req, res) => {
   }
 
   if (doc.storageDriver === 'cloudinary') {
+    const resourceType = doc.mimeType === 'application/pdf' ? 'raw' : 'image';
+    const formatMap = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': '' };
     const signedUrl = getSignedPrivateUrl({
       publicId: doc.storageKey,
-      resourceType: doc.mimeType === 'application/pdf' ? 'raw' : 'image',
+      resourceType,
+      format: formatMap[doc.mimeType] || '',
     });
-    const upstream = await fetch(signedUrl);
+    let upstream = await fetch(signedUrl);
+    if (!upstream.ok) {
+      const fallbackUrl = getAuthenticatedDeliveryUrl({ publicId: doc.storageKey, resourceType });
+      upstream = await fetch(fallbackUrl);
+    }
     if (!upstream.ok) throw new ApiError(502, 'Failed to fetch private document from Cloudinary.');
     const buf = Buffer.from(await upstream.arrayBuffer());
     res.setHeader('Content-Type', doc.mimeType);

@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ClipboardList, Users, CalendarCheck, FileDown, Award } from 'lucide-react';
-import { api } from '../../services/api';
+import { ClipboardList, Users, CalendarCheck, FileDown, Award, Upload } from 'lucide-react';
+import { api, getApiError } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
-import { Card, PageHeader, StatCard, StatusBadge, Button, EmptyState } from '../../components/ui';
+import { useToast } from '../../components/ui/Toast';
+import { Card, PageHeader, StatCard, StatusBadge, Button, EmptyState, inputCls } from '../../components/ui';
 import { formatDate, formatDateTime, downloadProtectedFile } from '../../utils/format';
 
 export const ParentOverview: React.FC = () => {
@@ -75,16 +76,43 @@ export const ParentOverview: React.FC = () => {
 };
 
 export const ParentApplicationsPage: React.FC = () => {
+  const toast = useToast();
   const [apps, setApps] = useState<any[]>([]);
-  useEffect(() => {
+  const [docTypeMap, setDocTypeMap] = useState<Record<string, string>>({});
+  const [uploadingId, setUploadingId] = useState<string | null>(null);
+
+  const loadApps = () => {
     api.get('/admissions').then((r) => setApps(r.data.data?.items || []));
+  };
+  useEffect(() => {
+    loadApps();
   }, []);
+
+  const handleUploadExtra = async (app: any, file: File | null) => {
+    if (!file) return;
+    setUploadingId(app._id);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('documentType', docTypeMap[app._id] || 'other');
+      fd.append('admissionApplicationId', app._id);
+      fd.append('applicationCode', app.applicationId);
+      fd.append('mobileNumber', app.mobileNumber || '');
+      await api.post('/documents/upload', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+      toast.success('Document uploaded securely for Headmaster verification.');
+      loadApps();
+    } catch (err) {
+      toast.error(getApiError(err));
+    } finally {
+      setUploadingId(null);
+    }
+  };
 
   return (
     <div className="space-y-5">
       <PageHeader
         title="My Admission Applications"
-        subtitle="Track status, review correction instructions & view approved enrollment details"
+        subtitle="Track status, upload missing/correction documents & view approved enrollment details"
         actions={<Link to="/parent/new-admission"><Button size="sm">+ Apply New</Button></Link>}
       />
       {apps.length === 0 ? (
@@ -109,6 +137,36 @@ export const ParentApplicationsPage: React.FC = () => {
               {a.enrolledStudentId && (
                 <div className="bg-emerald-50 border border-emerald-200 p-3 rounded-lg text-xs text-emerald-900">
                   <strong>Enrolled!</strong> Student ID: {a.enrolledStudentId.studentId} • Admission No: {a.enrolledStudentId.admissionNumber}
+                </div>
+              )}
+              {['Submitted', 'Under Review', 'Documents Pending', 'Correction Requested'].includes(a.status) && (
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 text-xs">
+                  <select
+                    className={`${inputCls} w-48`}
+                    value={docTypeMap[a._id] || 'previous_marksheet'}
+                    onChange={(e) => setDocTypeMap((p) => ({ ...p, [a._id]: e.target.value }))}
+                  >
+                    <option value="previous_marksheet">Previous Marksheet</option>
+                    <option value="transfer_certificate">Transfer Certificate (TC)</option>
+                    <option value="student_photo">Student Photo</option>
+                    <option value="dob_proof">Date of Birth Proof</option>
+                    <option value="address_proof">Address Proof</option>
+                    <option value="other">Other Document</option>
+                  </select>
+                  <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-orange-600 hover:bg-orange-700 text-white font-bold cursor-pointer">
+                    <Upload className="w-3.5 h-3.5" />
+                    {uploadingId === a._id ? 'Uploading...' : 'Upload Document'}
+                    <input
+                      type="file"
+                      accept=".pdf,.jpg,.jpeg,.png,.webp"
+                      className="sr-only"
+                      disabled={uploadingId === a._id}
+                      onChange={(e) => handleUploadExtra(a, e.target.files?.[0] || null)}
+                    />
+                  </label>
+                  <span className="text-slate-500 ml-auto">
+                    {a.documentCounts?.total || 0} uploaded ({a.documentCounts?.verified || 0} verified)
+                  </span>
                 </div>
               )}
               <div className="text-[11px] text-slate-500">Submitted: {formatDateTime(a.submittedAt || a.createdAt)}</div>

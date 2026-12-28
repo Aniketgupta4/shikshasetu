@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Eye, CheckCircle2, XCircle, ExternalLink, Search } from 'lucide-react';
+import { Eye, CheckCircle2, XCircle, ExternalLink, Search, RefreshCw } from 'lucide-react';
 import { api, getApiError } from '../../services/api';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { useToast } from '../../components/ui/Toast';
@@ -121,12 +121,18 @@ export const AdminDocVerificationPage: React.FC = () => {
             : 'Headmaster only — review and verify documents submitted with new admission applications'
         }
         actions={
-          <Link to="/admin/admissions">
-            <Button size="sm" variant="outline">
-              <ExternalLink className="w-3.5 h-3.5" />
-              {hi ? 'प्रवेश आवेदन देखें' : 'View Admissions'}
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="outline" onClick={load}>
+              <RefreshCw className="w-3.5 h-3.5" />
+              {hi ? 'रिफ्रेश' : 'Refresh'}
             </Button>
-          </Link>
+            <Link to="/admin/admissions">
+              <Button size="sm" variant="outline">
+                <ExternalLink className="w-3.5 h-3.5" />
+                {hi ? 'प्रवेश आवेदन देखें' : 'View Admissions'}
+              </Button>
+            </Link>
+          </div>
         }
       />
 

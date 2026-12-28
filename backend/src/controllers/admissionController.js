@@ -153,6 +153,26 @@ export const listAdmissions = asyncHandler(async (req, res) => {
   ]);
 
   const byStatus = Object.fromEntries(statsAgg.map((s) => [s._id, s.count]));
+  const appIds = items.map((a) => a._id);
+  const docAgg = appIds.length
+    ? await StudentDocument.aggregate([
+        { $match: { schoolId: req.schoolId, admissionApplicationId: { $in: appIds } } },
+        {
+          $group: {
+            _id: '$admissionApplicationId',
+            total: { $sum: 1 },
+            pending: { $sum: { $cond: [{ $eq: ['$verificationStatus', 'Pending'] }, 1, 0] } },
+            verified: { $sum: { $cond: [{ $eq: ['$verificationStatus', 'Verified'] }, 1, 0] } },
+          },
+        },
+      ])
+    : [];
+  const docMap = new Map(docAgg.map((d) => [String(d._id), d]));
+  const enrichedItems = items.map((a) => ({
+    ...a,
+    documentCounts: docMap.get(String(a._id)) || { total: 0, pending: 0, verified: 0 },
+  }));
+
   const stats = {
     total: Object.values(byStatus).reduce((a, b) => a + b, 0),
     newSubmitted: byStatus.Submitted || 0,
@@ -164,7 +184,7 @@ export const listAdmissions = asyncHandler(async (req, res) => {
     enrolled: byStatus.Enrolled || 0,
   };
 
-  return sendSuccess(res, { items, stats }, 'Success', 200, buildPaginationMeta(total, page, limit));
+  return sendSuccess(res, { items: enrichedItems, stats }, 'Success', 200, buildPaginationMeta(total, page, limit));
 });
 
 export const getAdmission = asyncHandler(async (req, res) => {

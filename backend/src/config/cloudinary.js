@@ -61,13 +61,23 @@ export async function uploadBufferToCloudinary({ buffer, mimeType, folder, isPri
   });
 }
 
-export function getSignedPrivateUrl({ publicId, resourceType = 'image' }) {
+export function getSignedPrivateUrl({ publicId, resourceType = 'image', format = '' }) {
   ensureConfig();
   const expiresAt = Math.floor(Date.now() / 1000) + 5 * 60; // 5-minute signed link
-  return cloudinary.utils.private_download_url(publicId, '', {
+  return cloudinary.utils.private_download_url(publicId, format, {
     resource_type: resourceType,
     type: 'authenticated',
     expires_at: expiresAt,
+  });
+}
+
+export function getAuthenticatedDeliveryUrl({ publicId, resourceType = 'image' }) {
+  ensureConfig();
+  return cloudinary.url(publicId, {
+    resource_type: resourceType,
+    type: 'authenticated',
+    sign_url: true,
+    secure: true,
   });
 }
 

@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import { useParams } from 'react-router-dom';
 import { Eye, Search, Download, CheckCircle2, XCircle, AlertTriangle, UserCheck } from 'lucide-react';
 import { api, getApiError } from '../../services/api';
 import { useToast } from '../../components/ui/Toast';
@@ -19,6 +20,7 @@ import { WhatsAppButton } from '../../components/ui/WhatsAppButton';
 import { formatDate, formatDateTime, downloadProtectedFile } from '../../utils/format';
 
 export const AdmissionsPage: React.FC = () => {
+  const { id: routeAppId } = useParams();
   const toast = useToast();
   const [items, setItems] = useState<any[]>([]);
   const [stats, setStats] = useState<any>({});
@@ -56,7 +58,7 @@ export const AdmissionsPage: React.FC = () => {
     api.get('/academic/classes').then((r) => setClasses(r.data.data || []));
   }, []);
 
-  const openDetail = async (id: string) => {
+  const openDetail = useCallback(async (id: string) => {
     try {
       const { data } = await api.get(`/admissions/${id}`);
       setDetail(data.data);
@@ -70,7 +72,11 @@ export const AdmissionsPage: React.FC = () => {
     } catch (err) {
       toast.error(getApiError(err));
     }
-  };
+  }, [toast]);
+
+  useEffect(() => {
+    if (routeAppId) openDetail(routeAppId);
+  }, [routeAppId, openDetail]);
 
   const handleStatusUpdate = async (status: string) => {
     if (!detail) return;
@@ -222,6 +228,7 @@ export const AdmissionsPage: React.FC = () => {
                   <th>Class / Stream</th>
                   <th>Guardian Mobile</th>
                   <th>Submitted</th>
+                  <th>Documents</th>
                   <th>Status</th>
                   <th>Action</th>
                 </tr>
@@ -237,6 +244,19 @@ export const AdmissionsPage: React.FC = () => {
                     <td>{a.requestedClassId?.name} {a.stream !== 'General' ? `• ${a.stream}` : ''}</td>
                     <td>{a.mobileNumber}</td>
                     <td className="text-xs text-slate-600">{formatDate(a.submittedAt || a.createdAt)}</td>
+                    <td className="text-xs">
+                      {a.documentCounts?.total > 0 ? (
+                        <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${
+                          a.documentCounts.pending > 0
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-emerald-100 text-emerald-800'
+                        }`}>
+                          {a.documentCounts.verified}/{a.documentCounts.total} verified
+                        </span>
+                      ) : (
+                        <span className="text-slate-400">0 docs</span>
+                      )}
+                    </td>
                     <td><StatusBadge status={a.status} /></td>
                     <td>
                       <Button size="sm" variant="outline" onClick={() => openDetail(a._id)}>

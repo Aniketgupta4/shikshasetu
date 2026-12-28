@@ -19,6 +19,7 @@ export const OnlineAdmissionPage: React.FC<{ embedded?: boolean }> = ({ embedded
   const [submitting, setSubmitting] = useState(false);
   const [submittedApp, setSubmittedApp] = useState<any>(null);
   const [files, setFiles] = useState<Record<string, File | null>>({});
+  const [docStatuses, setDocStatuses] = useState<Record<string, { status: 'uploaded' | 'failed' | 'uploading'; error?: string; label: string; file: File }>>({});
 
   const [form, setForm] = useState({
     sessionId: '',
@@ -72,6 +73,39 @@ export const OnlineAdmissionPage: React.FC<{ embedded?: boolean }> = ({ embedded
     );
   }
 
+  const normalizeDocType = (d: any): string => {
+    const raw = String(d?.key || d?.label || '').trim().toLowerCase();
+    const valid = ['student_photo', 'previous_marksheet', 'transfer_certificate', 'dob_proof', 'address_proof', 'other'];
+    if (valid.includes(raw)) return raw;
+    if (raw.includes('photo') || raw.includes('picture') || raw.includes('passport') || raw.includes('image')) return 'student_photo';
+    if (raw.includes('marksheet') || raw.includes('mark sheet') || raw.includes('result') || raw.includes('report')) return 'previous_marksheet';
+    if (raw.includes('transfer') || raw === 'tc' || raw.includes('(tc)')) return 'transfer_certificate';
+    if (raw.includes('birth') || raw.includes('dob')) return 'dob_proof';
+    if (raw.includes('address') || raw.includes('residence') || raw.includes('domicile') || raw.includes('aadhaar') || raw.includes('aadhar')) return 'address_proof';
+    return 'other';
+  };
+
+  const uploadSingleDoc = async (app: any, docKey: string, docType: string, label: string, file: File) => {
+    setDocStatuses((p) => ({ ...p, [docKey]: { status: 'uploading', label, file } }));
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('documentType', docType);
+      fd.append('admissionApplicationId', app._id);
+      fd.append('applicationCode', app.applicationId);
+      fd.append('mobileNumber', app.mobileNumber || form.mobileNumber);
+      await api.post('/documents/upload', fd, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      setDocStatuses((p) => ({ ...p, [docKey]: { status: 'uploaded', label, file } }));
+      return true;
+    } catch (err) {
+      const msg = getApiError(err);
+      setDocStatuses((p) => ({ ...p, [docKey]: { status: 'failed', error: msg, label, file } }));
+      return false;
+    }
+  };
+
   const handleSubmit = async () => {
     setSubmitting(true);
     try {
@@ -81,23 +115,32 @@ export const OnlineAdmissionPage: React.FC<{ embedded?: boolean }> = ({ embedded
         previousPercentage: form.previousPercentage ? Number(form.previousPercentage) : undefined,
       });
       const app = data.data;
+      setSubmittedApp(app);
 
-      // Upload attached documents privately right after creating application
+      // Upload each document independently so one error never blocks the application or triggers 409 duplicate!
       const entries = Object.entries(files).filter(([, f]) => f !== null) as [string, File][];
-      for (const [docType, file] of entries) {
-        const fd = new FormData();
-        fd.append('file', file);
-        fd.append('documentType', docType);
-        fd.append('admissionApplicationId', app._id);
-        fd.append('applicationCode', app.applicationId);
-        fd.append('mobileNumber', form.mobileNumber);
-        await api.post('/documents/upload', fd, {
-          headers: { 'Content-Type': 'multipart/form-data' },
-        });
+      let failedCount = 0;
+      for (const [docKey, file] of entries) {
+        const metaDoc = requiredDocs.find((d: any, idx: number) => (d.key || d.label || String(idx)) === docKey);
+        const docType = normalizeDocType(metaDoc || { label: docKey });
+        const label = metaDoc ? pickLang(metaDoc.label, metaDoc.labelHi, lang) : docKey;
+        const ok = await uploadSingleDoc(app, docKey, docType, label, file);
+        if (!ok) failedCount += 1;
       }
 
-      setSubmittedApp(app);
-      toast.success(`Application submitted! ID: ${app.applicationId}`);
+      if (failedCount > 0) {
+        toast.error(
+          lang === 'hi'
+            ? `आवेदन ${app.applicationId} जमा हो गया, पर ${failedCount} दस्तावेज़ अपलोड नहीं हुए। कृपया नीचे Retry दबाएँ।`
+            : `Application ${app.applicationId} submitted, but ${failedCount} document(s) failed to upload. Please retry below.`
+        );
+      } else {
+        toast.success(
+          lang === 'hi'
+            ? `आवेदन और सभी दस्तावेज़ सफलतापूर्वक जमा हुए! ID: ${app.applicationId}`
+            : `Application & all documents submitted! ID: ${app.applicationId}`
+        );
+      }
     } catch (err) {
       toast.error(getApiError(err));
     } finally {
@@ -123,6 +166,41 @@ export const OnlineAdmissionPage: React.FC<{ embedded?: boolean }> = ({ embedded
               {tr('student')}: <strong>{submittedApp.studentName}</strong> • {tr('phone')}: <strong>{submittedApp.mobileNumber}</strong>
             </p>
           </div>
+          {Object.keys(docStatuses).length > 0 && (
+            <div className="max-w-md mx-auto text-left space-y-2 pt-2">
+              <p className="text-xs font-bold uppercase text-slate-600">
+                {lang === 'hi' ? 'दस्तावेज़ अपलोड स्थिति' : 'Document Upload Status'}
+              </p>
+              {Object.entries(docStatuses).map(([key, st]) => (
+                <div key={key} className={`flex items-center justify-between gap-2 p-2.5 rounded-lg border text-xs ${
+                  st.status === 'uploaded'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                    : st.status === 'failed'
+                    ? 'bg-red-50 border-red-200 text-red-900'
+                    : 'bg-slate-50 border-slate-200 text-slate-700'
+                }`}>
+                  <div className="min-w-0">
+                    <p className="font-semibold truncate">{st.label}</p>
+                    {st.error && <p className="text-[11px] text-red-700">{st.error}</p>}
+                  </div>
+                  {st.status === 'uploaded' && <span className="font-bold shrink-0">✓ {lang === 'hi' ? 'अपलोड हुआ' : 'Uploaded'}</span>}
+                  {st.status === 'uploading' && <span className="font-semibold shrink-0">{lang === 'hi' ? 'अपलोड हो रहा है...' : 'Uploading...'}</span>}
+                  {st.status === 'failed' && (
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      onClick={() => {
+                        const metaDoc = requiredDocs.find((d: any, idx: number) => (d.key || d.label || String(idx)) === key);
+                        uploadSingleDoc(submittedApp, key, normalizeDocType(metaDoc || { label: key }), st.label, st.file);
+                      }}
+                    >
+                      {lang === 'hi' ? 'दोबारा प्रयास करें' : 'Retry'}
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
           <div className="flex flex-wrap justify-center gap-3 pt-4">
             {submittedApp.trackingToken && (
               <a
@@ -140,7 +218,7 @@ export const OnlineAdmissionPage: React.FC<{ embedded?: boolean }> = ({ embedded
             <Link to={user?.role === 'parent' ? '/parent/applications' : '/track-application'}>
               <Button variant="secondary">{tr('admission.trackBtn')}</Button>
             </Link>
-            <Button variant="ghost" onClick={() => { setSubmittedApp(null); setStep(1); setFiles({}); }}>
+            <Button variant="ghost" onClick={() => { setSubmittedApp(null); setStep(1); setFiles({}); setDocStatuses({}); }}>
               {lang === 'hi' ? 'नया आवेदन भरें' : 'Submit Another Application'}
             </Button>
           </div>
