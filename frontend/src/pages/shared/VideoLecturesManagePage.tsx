@@ -217,8 +217,8 @@ export const VideoLecturesManagePage: React.FC = () => {
 
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editItem ? (hi ? 'वीडियो संपादित करें' : 'Edit Video Lecture') : (hi ? 'नया YouTube वीडियो जोड़ें' : 'Add YouTube Video Lecture')} maxWidthClass="max-w-2xl">
         <form onSubmit={handleSave} className="space-y-3.5">
-          <Field label="YouTube Video / Shorts URL" required>
-            <input className={inputCls} required value={form.youtubeUrl} onChange={(e) => setForm({ ...form, youtubeUrl: e.target.value })} placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..." />
+          <Field label="YouTube Video / Live / Shorts URL" required>
+            <input className={inputCls} required value={form.youtubeUrl} onChange={(e) => setForm({ ...form, youtubeUrl: e.target.value })} placeholder="https://www.youtube.com/watch?v=... or /live/... or youtu.be/..." />
           </Field>
           <div className="grid sm:grid-cols-2 gap-3">
             <Field label={hi ? 'शीर्षक (English)' : 'Title (English)'} required>

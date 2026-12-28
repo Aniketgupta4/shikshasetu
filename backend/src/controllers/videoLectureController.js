@@ -7,7 +7,7 @@ import { logAudit } from '../utils/audit.js';
 export function extractYouTubeId(url) {
   const s = String(url || '').trim();
   const patterns = [
-    /(?:youtube\.com\/watch\?.*v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/,
+    /(?:youtube\.com\/(?:watch\?.*v=|embed\/|shorts\/|live\/|v\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/,
     /^([a-zA-Z0-9_-]{11})$/,
   ];
   for (const re of patterns) {
@@ -98,7 +98,7 @@ export const createVideo = asyncHandler(async (req, res) => {
   if (!title || !youtubeUrl) throw new ApiError(400, 'Title and YouTube URL are required.');
   const youtubeId = extractYouTubeId(youtubeUrl);
   if (!youtubeId) {
-    throw new ApiError(400, 'Invalid YouTube URL. Please paste a valid YouTube video, Shorts, or youtu.be link.');
+    throw new ApiError(400, 'Invalid YouTube URL. Please paste a valid YouTube video, Live, Shorts, or youtu.be link.');
   }
 
   const doc = await VideoLecture.create({
