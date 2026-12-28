@@ -366,26 +366,31 @@ export const markQrAttendance = asyncHandler(async (req, res) => {
 
   // Extract token if scanned value is a full verification URL
   let token = raw;
-  if (raw.includes('studentToken=')) {
-    try {
-      const u = new URL(raw);
-      token = u.searchParams.get('studentToken') || raw;
-    } catch {
-      token = raw.split('studentToken=')[1]?.split('&')[0] || raw;
-    }
+  const match = raw.match(/[?&]studentToken=([^&#]+)/i);
+  if (match && match[1]) {
+    token = decodeURIComponent(match[1]).trim();
   }
 
+  const upperRaw = raw.toUpperCase();
   const student = await Student.findOne({
     schoolId: req.schoolId,
     status: 'active',
-    $or: [{ verificationToken: token }, { studentId: raw.toUpperCase() }],
+    $or: [
+      { verificationToken: token },
+      { verificationToken: raw },
+      { studentId: upperRaw },
+      { admissionNumber: upperRaw },
+    ],
   })
     .populate('classId', 'name')
     .populate('sectionId', 'name')
     .lean();
 
   if (!student) {
-    throw new ApiError(404, 'No active student found for this QR code / Student ID.');
+    throw new ApiError(
+      404,
+      `No active student found for "${raw.slice(0, 42)}". Scan a valid ShikshaSetu Student ID Card QR or enter Student ID (e.g. SS-STU-...).`
+    );
   }
 
   const cId = student.classId?._id || student.classId;
@@ -404,11 +409,12 @@ export const markQrAttendance = asyncHandler(async (req, res) => {
     throw new ApiError(400, `${attDate} is marked as a school holiday.`);
   }
 
+  const cleanSubjectId = subjectId && String(subjectId).trim() ? subjectId : null;
   const existing = await Attendance.findOne({
     schoolId: req.schoolId,
     classId: cId,
     sectionId: secId,
-    subjectId: subjectId || null,
+    subjectId: cleanSubjectId,
     studentId: student._id,
     date: attDate,
   }).lean();
@@ -417,7 +423,7 @@ export const markQrAttendance = asyncHandler(async (req, res) => {
     return sendSuccess(
       res,
       { alreadyMarked: true, student, status: existing.status, date: attDate },
-      `${student.fullName} is already marked ${existing.status} for ${attDate}.`
+      `${student.fullName} (${student.studentId}) is already marked ${existing.status} for ${attDate}.`
     );
   }
 
@@ -427,7 +433,7 @@ export const markQrAttendance = asyncHandler(async (req, res) => {
     sessionId: student.sessionId,
     classId: cId,
     sectionId: secId,
-    subjectId: subjectId || null,
+    subjectId: cleanSubjectId,
     studentId: student._id,
     date: attDate,
     status: finalStatus,

@@ -213,10 +213,15 @@ export const AttendancePage: React.FC = () => {
             <span className="text-sm font-bold text-emerald-900 flex items-center gap-2">
               <CalendarCheck className="w-4 h-4" /> Attendance Submitted for {selectedDate} ({selectedSubject ? (subjects.find((x) => x._id === selectedSubject)?.name || 'Subject') : 'Daily Homeroom'})
             </span>
-            <span className="text-xs text-emerald-800">
-              Present: <strong>{existingRecords.filter((r) => r.status === 'Present').length}</strong> •
-              Absent: <strong>{existingRecords.filter((r) => r.status === 'Absent').length}</strong> •
-              Leave: <strong>{existingRecords.filter((r) => r.status === 'Leave').length}</strong>
+            <span className="text-xs text-emerald-800 flex items-center gap-3">
+              <span>
+                Present: <strong>{existingRecords.filter((r) => r.status === 'Present').length}</strong> •{' '}
+                Absent: <strong>{existingRecords.filter((r) => r.status === 'Absent').length}</strong> •{' '}
+                Leave: <strong>{existingRecords.filter((r) => r.status === 'Leave').length}</strong>
+              </span>
+              <Button size="sm" variant="outline" onClick={() => setQrOpen(true)}>
+                <QrCode className="w-3.5 h-3.5" /> Scan More
+              </Button>
             </span>
           </div>
           <div className="ss-table-wrap">
