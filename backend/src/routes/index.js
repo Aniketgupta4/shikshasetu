@@ -43,6 +43,7 @@ import * as welfareCtrl from '../controllers/welfareController.js';
 import * as alumniCtrl from '../controllers/alumniController.js';
 import * as opsCtrl from '../controllers/opsController.js';
 import * as qbCtrl from '../controllers/questionBankController.js';
+import * as qpCtrl from '../controllers/questionPaperController.js';
 import { uploadCmsMedia } from '../config/cmsStorage.js';
 
 const router = Router();
@@ -62,6 +63,8 @@ router.get('/public/admissions/verify/:token', admissionPublicLimiter, phase1Ctr
 router.get('/public/admissions/receipt/:token/pdf', admissionPublicLimiter, phase1Ctrl.downloadPublicAdmissionReceiptPdf);
 router.get('/public/students/verify/:token', admissionPublicLimiter, phase1Ctrl.verifyStudentByToken);
 router.get('/public/alumni', alumniCtrl.getPublicAlumni);
+router.get('/public/papers', qpCtrl.listPublicPapers);
+router.get('/public/papers/:id/file', qpCtrl.servePublicPaperFile);
 router.get('/public/admission-window', admSessionCtrl.getPublicAdmissionWindow);
 router.post('/public/admission-alerts', admissionPublicLimiter, admSessionCtrl.subscribeAdmissionAlert);
 router.post('/public/contact', admissionPublicLimiter, pubCtrl.submitContactInquiry);
@@ -267,6 +270,13 @@ router.put('/question-bank/:id', authenticate, authorize('super_admin', 'teacher
 router.delete('/question-bank/:id', authenticate, authorize('super_admin', 'teacher'), qbCtrl.deleteQuestion);
 router.post('/question-bank/random', authenticate, authorize('super_admin', 'teacher'), qbCtrl.pickRandomQuestions);
 router.post('/question-bank/import', authenticate, authorize('super_admin', 'teacher'), uploadSpreadsheet, qbCtrl.bulkImportQuestions);
+
+// PYQ & Model Question Papers Library
+router.get('/papers', authenticate, qpCtrl.listPapers);
+router.get('/papers/:id/file', authenticate, qpCtrl.serveAuthPaperFile);
+router.post('/papers', authenticate, authorize('super_admin', 'teacher'), qpCtrl.uploadPaperFiles, qpCtrl.createPaper);
+router.put('/papers/:id', authenticate, authorize('super_admin', 'teacher'), qpCtrl.uploadPaperFiles, qpCtrl.updatePaper);
+router.delete('/papers/:id', authenticate, authorize('super_admin', 'teacher'), qpCtrl.deletePaper);
 router.get('/online-tests/my-results', authenticate, authorize('student', 'parent'), onlineTestCtrl.listMyPublishedResults);
 router.post('/online-tests', authenticate, authorize('super_admin', 'teacher'), onlineTestCtrl.createOnlineTest);
 router.put('/online-tests/:id', authenticate, authorize('super_admin', 'teacher'), onlineTestCtrl.updateOnlineTest);

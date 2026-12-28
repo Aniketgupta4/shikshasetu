@@ -22,6 +22,7 @@ import { useLanguage } from '../../i18n/LanguageContext';
 import { formatDate, formatDateTime } from '../../utils/format';
 import { pickLang } from '../../utils/i18nHelpers';
 import { SeasonalAdmissionSection } from '../../components/ui/SeasonalAdmissionSection';
+import { HomepagePapersSection } from '../../components/home/HomepagePapersSection';
 
 const ICON_MAP: Record<string, React.ReactNode> = {
   FlaskConical: <FlaskConical className="w-5 h-5" />,
@@ -493,6 +494,9 @@ export const HomePage: React.FC = () => {
           </div>
         </div>
       </section>
+
+      {/* PYQs & Model Question Papers Hub (Homepage Showcase) */}
+      <HomepagePapersSection />
 
       {/* ===================================================
           7. UPCOMING ONLINE EXAMINATIONS & DECLARED RESULTS (NO PRIVATE MARKS!)

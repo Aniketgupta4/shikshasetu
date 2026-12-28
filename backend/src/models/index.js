@@ -50,3 +50,4 @@ export { default as AlumniTopper } from './AlumniTopper.js';
 export { default as SubstituteAssignment } from './SubstituteAssignment.js';
 export { default as ExamSeatingPlan } from './ExamSeatingPlan.js';
 export { default as QuestionBankItem } from './QuestionBankItem.js';
+export { default as QuestionPaper } from './QuestionPaper.js';

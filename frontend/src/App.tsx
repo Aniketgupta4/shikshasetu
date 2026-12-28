@@ -56,6 +56,8 @@ import { AdmissionSessionsPage } from './pages/admin/AdmissionSessionsPage';
 import { AdminDocVerificationPage } from './pages/admin/AdminDocVerificationPage';
 import { SubstitutesPage } from './pages/admin/SubstitutesPage';
 import { QuestionBankPage } from './pages/shared/QuestionBankPage';
+import { QuestionPapersPage } from './pages/public/QuestionPapersPage';
+import { QuestionPapersManagePage } from './pages/shared/QuestionPapersManagePage';
 import { StudentsPage } from './pages/admin/StudentsPage';
 import { TeachersPage } from './pages/admin/TeachersPage';
 import { ClassesSectionsPage } from './pages/admin/ClassesSectionsPage';
@@ -172,6 +174,7 @@ const adminNav: NavItem[] = [
   { to: '/admin/exams', label: 'Examinations', icon: <BookOpenCheck className="w-4 h-4" /> },
   { to: '/admin/online-exams', label: 'Online Examinations', icon: <ClipboardEdit className="w-4 h-4" /> },
   { to: '/admin/question-bank', label: 'Question Bank', icon: <BookOpenCheck className="w-4 h-4" /> },
+  { to: '/admin/papers', label: 'PYQ & Papers', icon: <FileCheck2 className="w-4 h-4" /> },
   { to: '/admin/results', label: 'Results', icon: <Award className="w-4 h-4" /> },
   { to: '/admin/calendar', label: 'School Calendar', icon: <Calendar className="w-4 h-4" /> },
   { to: '/admin/tcs', label: 'Transfer Certificates', icon: <FileBadge2 className="w-4 h-4" /> },
@@ -193,6 +196,7 @@ const teacherNav: NavItem[] = [
   { to: '/teacher/exams', label: 'Examinations', icon: <BookOpenCheck className="w-4 h-4" /> },
   { to: '/teacher/online-exams', label: 'Online Examinations', icon: <ClipboardEdit className="w-4 h-4" /> },
   { to: '/teacher/question-bank', label: 'Question Bank', icon: <BookOpenCheck className="w-4 h-4" /> },
+  { to: '/teacher/papers', label: 'PYQ & Papers', icon: <FileCheck2 className="w-4 h-4" /> },
   { to: '/teacher/marks', label: 'Marks Entry', icon: <ClipboardEdit className="w-4 h-4" /> },
   { to: '/teacher/notices', label: 'Class Notices', icon: <Bell className="w-4 h-4" /> },
   { to: '/teacher/calendar', label: 'School Calendar', icon: <Calendar className="w-4 h-4" /> },
@@ -210,6 +214,7 @@ const parentNav: NavItem[] = [
   { to: '/parent/leaves', label: 'Leave Applications', icon: <FileCheck2 className="w-4 h-4" /> },
   { to: '/parent/attendance', label: 'Attendance', icon: <CalendarCheck className="w-4 h-4" /> },
   { to: '/parent/online-exams', label: 'Online Examinations', icon: <ClipboardEdit className="w-4 h-4" /> },
+  { to: '/parent/papers', label: 'PYQ & Papers', icon: <FileCheck2 className="w-4 h-4" /> },
   { to: '/parent/results', label: 'Results & Report Cards', icon: <Award className="w-4 h-4" /> },
   { to: '/parent/notices', label: 'Notices', icon: <Bell className="w-4 h-4" /> },
   { to: '/parent/calendar', label: 'School Calendar', icon: <Calendar className="w-4 h-4" /> },
@@ -223,6 +228,7 @@ const studentNav: NavItem[] = [
   { to: '/student/leaves', label: 'Leave Applications', icon: <FileCheck2 className="w-4 h-4" /> },
   { to: '/student/attendance', label: 'Attendance', icon: <CalendarCheck className="w-4 h-4" /> },
   { to: '/student/online-exams', label: 'Online Examinations', icon: <ClipboardEdit className="w-4 h-4" /> },
+  { to: '/student/papers', label: 'PYQ & Papers', icon: <FileCheck2 className="w-4 h-4" /> },
   { to: '/student/results', label: 'Results & Report Cards', icon: <Award className="w-4 h-4" /> },
   { to: '/student/notices', label: 'Notice Board', icon: <Bell className="w-4 h-4" /> },
   { to: '/student/calendar', label: 'School Calendar', icon: <Calendar className="w-4 h-4" /> },
@@ -245,6 +251,7 @@ export default function App() {
                   <Route path="/classes-facilities" element={<ClassesFacilitiesPage />} />
                   <Route path="/gallery" element={<GalleryPage />} />
                   <Route path="/alumni" element={<AlumniPage />} />
+                  <Route path="/papers" element={<QuestionPapersPage />} />
                   <Route path="/admission-guidelines" element={<AdmissionGuidelinesPage />} />
                   <Route path="/online-admission" element={<OnlineAdmissionPage />} />
                   <Route path="/track-application" element={<TrackApplicationPage />} />
@@ -301,6 +308,7 @@ export default function App() {
                   <Route path="exams" element={<ExamsResultsPage initialTab="exams" />} />
                   <Route path="online-exams" element={<OnlineExamsPage />} />
                   <Route path="question-bank" element={<QuestionBankPage />} />
+                  <Route path="papers" element={<QuestionPapersManagePage />} />
                   <Route path="results" element={<ExamsResultsPage initialTab="results" />} />
                   <Route path="notices" element={<NoticesManagePage />} />
                   <Route path="calendar" element={<CalendarManagePage />} />
@@ -331,6 +339,7 @@ export default function App() {
                   <Route path="exams" element={<ExamsResultsPage initialTab="exams" />} />
                   <Route path="online-exams" element={<OnlineExamsPage />} />
                   <Route path="question-bank" element={<QuestionBankPage />} />
+                  <Route path="papers" element={<QuestionPapersManagePage />} />
                   <Route path="marks" element={<ExamsResultsPage initialTab="marks" />} />
                   <Route path="notices" element={<NoticesManagePage />} />
                   <Route path="calendar" element={<CalendarManagePage />} />
@@ -356,6 +365,7 @@ export default function App() {
                   <Route path="leaves" element={<LeaveApplicationsPage />} />
                   <Route path="attendance" element={<FamilyAttendancePage />} />
                   <Route path="online-exams" element={<OnlineExamsPage />} />
+                  <Route path="papers" element={<QuestionPapersPage authenticated />} />
                   <Route path="results" element={<FamilyResultsPage />} />
                   <Route path="notices" element={<NoticesManagePage />} />
                   <Route path="calendar" element={<CalendarManagePage />} />
@@ -377,6 +387,7 @@ export default function App() {
                   <Route path="leaves" element={<LeaveApplicationsPage />} />
                   <Route path="attendance" element={<FamilyAttendancePage />} />
                   <Route path="online-exams" element={<OnlineExamsPage />} />
+                  <Route path="papers" element={<QuestionPapersPage authenticated />} />
                   <Route path="results" element={<FamilyResultsPage />} />
                   <Route path="notices" element={<NoticesManagePage />} />
                   <Route path="calendar" element={<CalendarManagePage />} />

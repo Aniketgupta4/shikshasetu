@@ -79,7 +79,7 @@ export const PublicLayout: React.FC = () => {
     .filter((n: any) => n.isEnabled && n.location !== 'topbar')
     .sort((a: any, b: any) => a.order - b.order);
 
-  const displayNav = navItems.length
+  const baseNav = navItems.length
     ? navItems
     : [
         { label: 'Home', path: '/' },
@@ -87,9 +87,17 @@ export const PublicLayout: React.FC = () => {
         { label: 'Principal', path: '/headmaster-message' },
         { label: 'Faculty', path: '/faculty' },
         { label: 'Facilities', path: '/classes-facilities' },
+        { label: 'Papers', labelHi: 'प्रश्न-पत्र', path: '/papers' },
         { label: 'Gallery', path: '/gallery' },
         { label: 'Notices', path: '/notices' },
         { label: 'Contact', path: '/contact' },
+      ];
+  const displayNav = baseNav.some((n: any) => n.path === '/papers')
+    ? baseNav
+    : [
+        ...baseNav.slice(0, Math.min(5, baseNav.length)),
+        { label: 'Papers', labelHi: 'प्रश्न-पत्र', path: '/papers' },
+        ...baseNav.slice(Math.min(5, baseNav.length)),
       ];
 
   const social = footer?.socialLinks || {};
