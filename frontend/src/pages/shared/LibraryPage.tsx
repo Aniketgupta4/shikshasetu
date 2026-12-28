@@ -527,6 +527,11 @@ export const LibraryPage: React.FC = () => {
                           {displayFine > 0 ? (
                             <p className={`text-[11px] font-extrabold mt-1 ${iss.finePaid ? 'text-emerald-700' : 'text-red-700'}`}>
                               ₹{displayFine} ({iss.finePaid ? 'Paid' : 'Due'})
+                              {iss.finePaid && iss.finePaymentId && (
+                                <span className="block text-[9.5px] font-mono font-semibold text-navy-700">
+                                  ID: {iss.finePaymentId}
+                                </span>
+                              )}
                               {iss.isOverdue && (
                                 <span className="block text-[10px] font-normal text-slate-500">
                                   {iss.billableDays}d × ₹{iss.penaltyPerDay}/day

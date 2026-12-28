@@ -1,10 +1,12 @@
 import ExcelJS from 'exceljs';
 import PDFDocument from 'pdfkit';
+import QRCode from 'qrcode';
 import {
   AcademicSession,
   ClassModel,
   FeeLedger,
   FeeStructure,
+  LibraryIssue,
   School,
   Student,
 } from '../models/index.js';
@@ -12,7 +14,20 @@ import { ApiError } from '../utils/ApiError.js';
 import { sendSuccess } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { logAudit } from '../utils/audit.js';
+import { generatePaymentId, generateReceiptNumber } from '../utils/paymentId.js';
 import { isParentLinkedToStudent } from '../middleware/auth.js';
+
+async function nextUniqueFeePaymentIds() {
+  for (let i = 0; i < 6; i += 1) {
+    const paymentId = generatePaymentId('PAY');
+    const receiptNumber = generateReceiptNumber('FEE');
+    const exists = await FeeLedger.exists({
+      $or: [{ 'payments.paymentId': paymentId }, { 'payments.receiptNumber': receiptNumber }],
+    });
+    if (!exists) return { paymentId, receiptNumber };
+  }
+  throw new ApiError(500, 'Could not allocate unique payment ID. Please retry.');
+}
 
 function startOfDay(d) {
   const dt = new Date(d);
@@ -471,7 +486,12 @@ export const listFeeLedgers = asyncHandler(async (req, res) => {
         String(l.studentId?.fullName || '').toLowerCase().includes(q) ||
         String(l.studentId?.studentId || '').toLowerCase().includes(q) ||
         String(l.studentId?.admissionNumber || '').toLowerCase().includes(q) ||
-        String(l.studentId?.rollNumber || '').toLowerCase().includes(q)
+        String(l.studentId?.rollNumber || '').toLowerCase().includes(q) ||
+        (l.payments || []).some(
+          (p) =>
+            String(p.paymentId || '').toLowerCase().includes(q) ||
+            String(p.receiptNumber || '').toLowerCase().includes(q)
+        )
     );
   }
 
@@ -506,9 +526,9 @@ export const recordInstallmentPayment = asyncHandler(async (req, res) => {
     throw new ApiError(400, `Payment exceeds remaining balance (₹${maxAllowed}).`);
   }
 
-  const year = new Date().getFullYear();
-  const receiptNumber = `SS-FEE-${year}-${String(Date.now()).slice(-6)}`;
+  const { paymentId, receiptNumber } = await nextUniqueFeePaymentIds();
   ledger.payments.push({
+    paymentId,
     receiptNumber,
     installmentLabel: String(installmentLabel || 'General').trim(),
     amount: payAmt,
@@ -528,10 +548,152 @@ export const recordInstallmentPayment = asyncHandler(async (req, res) => {
     action: 'FEE_PAYMENT_RECORDED',
     entityType: 'FeeLedger',
     entityId: ledger._id,
-    details: { receiptNumber, amount: payAmt, installmentLabel, paymentMode },
+    details: { paymentId, receiptNumber, amount: payAmt, installmentLabel, paymentMode },
   });
 
-  return sendSuccess(res, { ledger, receiptNumber }, `Payment of ₹${payAmt} recorded (Receipt: ${receiptNumber}).`, 201);
+  return sendSuccess(
+    res,
+    { ledger, paymentId, receiptNumber },
+    `Payment of ₹${payAmt} recorded (Payment ID: ${paymentId} • Receipt: ${receiptNumber}).`,
+    201
+  );
+});
+
+export const listAllTransactions = asyncHandler(async (req, res) => {
+  const filter = { schoolId: req.schoolId, 'payments.0': { $exists: true } };
+  if (req.query.classId) filter.classId = req.query.classId;
+  if (req.query.sessionId) filter.sessionId = req.query.sessionId;
+
+  const ledgers = await FeeLedger.find(filter)
+    .populate({
+      path: 'studentId',
+      select: 'fullName studentId admissionNumber rollNumber',
+    })
+    .populate('classId', 'name')
+    .populate('sectionId', 'name')
+    .populate('sessionId', 'name')
+    .lean();
+
+  let txns = [];
+  for (const l of ledgers) {
+    for (const p of l.payments || []) {
+      txns.push({
+        ledgerId: l._id,
+        _id: p._id,
+        paymentId: p.paymentId || p.receiptNumber,
+        receiptNumber: p.receiptNumber,
+        installmentLabel: p.installmentLabel,
+        amount: p.amount,
+        paymentMode: p.paymentMode,
+        referenceNo: p.referenceNo,
+        paidAt: p.paidAt,
+        remarks: p.remarks,
+        recordedByName: p.recordedByName,
+        studentName: l.studentId?.fullName || '-',
+        studentId: l.studentId?.studentId || '-',
+        rollNumber: l.studentId?.rollNumber || '',
+        className: `${l.classId?.name || '-'}${l.sectionId?.name ? ` - ${l.sectionId.name}` : ''}`,
+        sessionName: l.sessionId?.name || '-',
+      });
+    }
+  }
+
+  if (req.query.search) {
+    const q = req.query.search.trim().toLowerCase();
+    txns = txns.filter(
+      (t) =>
+        String(t.paymentId || '').toLowerCase().includes(q) ||
+        String(t.receiptNumber || '').toLowerCase().includes(q) ||
+        String(t.studentName || '').toLowerCase().includes(q) ||
+        String(t.studentId || '').toLowerCase().includes(q) ||
+        String(t.referenceNo || '').toLowerCase().includes(q)
+    );
+  }
+
+  txns.sort((a, b) => new Date(b.paidAt).getTime() - new Date(a.paidAt).getTime());
+  return sendSuccess(res, txns.slice(0, 500));
+});
+
+export const verifyPaymentById = asyncHandler(async (req, res) => {
+  const code = String(req.params.code || '').trim().toUpperCase();
+  if (!code) throw new ApiError(400, 'Please enter a Payment ID or Receipt Number.');
+
+  // 1) Check FeeLedger payments
+  const ledger = await FeeLedger.findOne({
+    schoolId: req.schoolId,
+    $or: [{ 'payments.paymentId': code }, { 'payments.receiptNumber': code }],
+  })
+    .populate({ path: 'studentId', select: 'fullName studentId rollNumber classId sectionId' })
+    .populate('classId', 'name')
+    .populate('sectionId', 'name')
+    .populate('sessionId', 'name')
+    .lean();
+
+  if (ledger) {
+    const p = (ledger.payments || []).find(
+      (x) =>
+        String(x.paymentId || '').toUpperCase() === code ||
+        String(x.receiptNumber || '').toUpperCase() === code
+    );
+    if (p) {
+      return sendSuccess(res, {
+        found: true,
+        type: 'fee',
+        paymentId: p.paymentId || p.receiptNumber,
+        receiptNumber: p.receiptNumber,
+        ledgerId: ledger._id,
+        paymentObjectId: p._id,
+        amount: p.amount,
+        paymentMode: p.paymentMode,
+        referenceNo: p.referenceNo || '',
+        installmentLabel: p.installmentLabel || 'General',
+        paidAt: p.paidAt,
+        recordedByName: p.recordedByName || '-',
+        studentName: ledger.studentId?.fullName || '-',
+        studentId: ledger.studentId?.studentId || '-',
+        className: `${ledger.classId?.name || '-'}${ledger.sectionId?.name ? ` - ${ledger.sectionId.name}` : ''}`,
+        sessionName: ledger.sessionId?.name || '-',
+        remarks: p.remarks || '',
+      });
+    }
+  }
+
+  // 2) Check Library fine payments
+  const libIssue = await LibraryIssue.findOne({
+    schoolId: req.schoolId,
+    finePaymentId: code,
+  })
+    .populate('bookId', 'title author')
+    .populate({
+      path: 'studentId',
+      select: 'fullName studentId rollNumber classId sectionId',
+      populate: [
+        { path: 'classId', select: 'name' },
+        { path: 'sectionId', select: 'name' },
+      ],
+    })
+    .lean();
+
+  if (libIssue) {
+    return sendSuccess(res, {
+      found: true,
+      type: 'library_fine',
+      paymentId: libIssue.finePaymentId,
+      receiptNumber: libIssue.finePaymentId,
+      issueId: libIssue._id,
+      amount: libIssue.fineAmount,
+      paymentMode: 'Library Fine',
+      installmentLabel: `Book Penalty: ${libIssue.bookId?.title || '-'}`,
+      paidAt: libIssue.finePaidAt || libIssue.returnedAt || libIssue.updatedAt,
+      recordedByName: libIssue.issuedByName || 'Librarian',
+      studentName: libIssue.studentId?.fullName || '-',
+      studentId: libIssue.studentId?.studentId || '-',
+      className: `${libIssue.studentId?.classId?.name || '-'}${libIssue.studentId?.sectionId?.name ? ` - ${libIssue.studentId.sectionId.name}` : ''}`,
+      remarks: libIssue.remarks || '',
+    });
+  }
+
+  throw new ApiError(404, `No verified payment found with ID "${code}".`);
 });
 
 export const updateLedgerDiscount = asyncHandler(async (req, res) => {
@@ -687,6 +849,40 @@ export const exportFeeReportExcel = asyncHandler(async (req, res) => {
     });
   });
 
+  const wsPay = wb.addWorksheet('All Payments (Unique IDs)');
+  wsPay.columns = [
+    { header: 'Payment ID', key: 'paymentId', width: 24 },
+    { header: 'Receipt No', key: 'receiptNo', width: 18 },
+    { header: 'Student Name', key: 'name', width: 22 },
+    { header: 'Student ID', key: 'sid', width: 16 },
+    { header: 'Class / Section', key: 'cls', width: 16 },
+    { header: 'Installment', key: 'inst', width: 22 },
+    { header: 'Amount (INR)', key: 'amount', width: 15 },
+    { header: 'Mode', key: 'mode', width: 14 },
+    { header: 'UTR / Ref', key: 'ref', width: 18 },
+    { header: 'Paid Date', key: 'paidAt', width: 14 },
+    { header: 'Cashier', key: 'cashier', width: 18 },
+  ];
+  wsPay.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+  wsPay.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEA580C' } };
+  items.forEach((l) => {
+    (l.payments || []).forEach((p) => {
+      wsPay.addRow({
+        paymentId: p.paymentId || p.receiptNumber,
+        receiptNo: p.receiptNumber,
+        name: l.studentId?.fullName || '-',
+        sid: l.studentId?.studentId || '-',
+        cls: `${l.classId?.name || '-'}${l.sectionId?.name ? ` - ${l.sectionId.name}` : ''}`,
+        inst: p.installmentLabel || 'General',
+        amount: Number(p.amount || 0),
+        mode: p.paymentMode || 'Cash',
+        ref: p.referenceNo || '-',
+        paidAt: p.paidAt ? new Date(p.paidAt).toLocaleDateString('en-IN') : '-',
+        cashier: p.recordedByName || '-',
+      });
+    });
+  });
+
   const buf = await wb.xlsx.writeBuffer();
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   res.setHeader('Content-Disposition', `attachment; filename="ShikshaSetu_FeeReport_${new Date().toISOString().slice(0, 10)}.xlsx"`);
@@ -717,6 +913,15 @@ export const downloadFeeReceiptPdf = asyncHandler(async (req, res) => {
   if (!payment) throw new ApiError(404, 'Payment receipt not found.');
 
   const school = await School.findById(req.schoolId).lean();
+  const displayPaymentId = payment.paymentId || payment.receiptNumber;
+  const qrPayload = JSON.stringify({
+    paymentId: displayPaymentId,
+    receiptNo: payment.receiptNumber,
+    studentId: ledger.studentId?.studentId || '',
+    amount: payment.amount,
+    date: new Date(payment.paidAt).toISOString().slice(0, 10),
+  });
+  const qrBuf = await QRCode.toBuffer(qrPayload, { width: 120, margin: 1 });
 
   const buf = await new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: 'A4', margin: 36 });
@@ -725,16 +930,17 @@ export const downloadFeeReceiptPdf = asyncHandler(async (req, res) => {
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
 
-    doc.roundedRect(36, 36, 523, 560, 10).lineWidth(1.5).strokeColor('#0F2A4A').stroke();
+    doc.roundedRect(36, 36, 523, 610, 10).lineWidth(1.5).strokeColor('#0F2A4A').stroke();
     doc.rect(36, 36, 523, 72).fill('#0F2A4A');
     doc.rect(36, 106, 523, 5).fill('#EA580C');
     doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(17).text(school?.name || 'ShikshaSetu School', 50, 50, { width: 495, align: 'center' });
     doc.fillColor('#FED7AA').font('Helvetica-Bold').fontSize(10).text('OFFICIAL FEE PAYMENT RECEIPT', 50, 78, { width: 495, align: 'center' });
 
-    doc.fillColor('#0F2A4A').font('Helvetica-Bold').fontSize(10).text(`Receipt No: ${payment.receiptNumber}`, 56, 128);
-    doc.text(`Date: ${new Date(payment.paidAt).toLocaleDateString('en-IN')}`, 360, 128, { width: 179, align: 'right' });
+    doc.fillColor('#0F2A4A').font('Helvetica-Bold').fontSize(10).text(`Payment ID: ${displayPaymentId}`, 56, 124);
+    doc.fillColor('#475569').font('Helvetica-Bold').fontSize(8.8).text(`Receipt No: ${payment.receiptNumber}`, 56, 139);
+    doc.fillColor('#0F2A4A').font('Helvetica-Bold').fontSize(9.5).text(`Date: ${new Date(payment.paidAt).toLocaleDateString('en-IN')}`, 360, 124, { width: 179, align: 'right' });
 
-    let y = 152;
+    let y = 162;
     const details = [
       ['Student Name', ledger.studentId?.fullName || '-'],
       ['Student ID / Adm No', `${ledger.studentId?.studentId || '-'} / ${ledger.studentId?.admissionNumber || '-'}`],
@@ -775,14 +981,17 @@ export const downloadFeeReceiptPdf = asyncHandler(async (req, res) => {
     );
 
     y += 88;
-    doc.moveTo(380, y + 24).lineTo(525, y + 24).lineWidth(0.7).strokeColor('#64748B').stroke();
+    doc.image(qrBuf, 56, y - 6, { width: 64, height: 64 });
+    doc.fillColor('#475569').font('Helvetica-Bold').fontSize(8).text('VERIFY PAYMENT', 128, y + 6);
+    doc.fillColor('#64748B').font('Helvetica').fontSize(7.5).text(`Unique ID: ${displayPaymentId}\nScan QR or enter ID in ShikshaSetu\nportal to verify this payment.`, 128, y + 18, { width: 220, lineGap: 2 });
+
+    doc.moveTo(380, y + 32).lineTo(525, y + 32).lineWidth(0.7).strokeColor('#64748B').stroke();
     doc.fillColor('#0F2A4A').font('Helvetica-Bold').fontSize(8.5).text(
       payment.recordedByName ? `Cashier: ${payment.recordedByName}` : 'Authorized Signatory / Cashier',
       370,
-      y + 28,
+      y + 36,
       { width: 165, align: 'center' }
     );
-    doc.fillColor('#64748B').font('Helvetica').fontSize(8).text('Computer-generated receipt via ShikshaSetu Portal.', 56, y + 28);
 
     doc.end();
   });

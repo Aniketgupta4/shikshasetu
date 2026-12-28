@@ -16,6 +16,8 @@ const libraryIssueSchema = new mongoose.Schema(
     },
     fineAmount: { type: Number, default: 0, min: 0 },
     finePaid: { type: Boolean, default: false },
+    finePaymentId: { type: String, default: '', trim: true },
+    finePaidAt: { type: Date, default: null },
     conditionOnReturn: { type: String, default: 'Good' },
     remarks: { type: String, default: '' },
     issuedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
@@ -26,5 +28,6 @@ const libraryIssueSchema = new mongoose.Schema(
 );
 
 libraryIssueSchema.index({ schoolId: 1, status: 1, dueDate: 1 });
+libraryIssueSchema.index({ finePaymentId: 1 }, { sparse: true });
 
 export default mongoose.model('LibraryIssue', libraryIssueSchema);

@@ -4,6 +4,7 @@ import { ApiError } from '../utils/ApiError.js';
 import { sendSuccess } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { logAudit } from '../utils/audit.js';
+import { generatePaymentId } from '../utils/paymentId.js';
 
 const DEFAULT_POLICY = {
   defaultBorrowDays: 14,
@@ -347,6 +348,10 @@ export const returnBook = asyncHandler(async (req, res) => {
   issue.returnedAt = new Date();
   issue.fineAmount = resolvedFine;
   issue.finePaid = resolvedFine === 0 ? true : Boolean(finePaid);
+  if (resolvedFine > 0 && issue.finePaid && !issue.finePaymentId) {
+    issue.finePaymentId = generatePaymentId('LIBPAY');
+    issue.finePaidAt = new Date();
+  }
   issue.conditionOnReturn = conditionOnReturn;
   issue.remarks = remarks || issue.remarks;
   issue.returnedTo = req.user._id;
@@ -375,9 +380,19 @@ export const markFinePaid = asyncHandler(async (req, res) => {
   const issue = await LibraryIssue.findOne({ _id: req.params.id, schoolId: req.schoolId });
   if (!issue) throw new ApiError(404, 'Issue record not found.');
   issue.finePaid = true;
+  if (!issue.finePaymentId) {
+    issue.finePaymentId = generatePaymentId('LIBPAY');
+    issue.finePaidAt = new Date();
+  }
   await issue.save();
-  await logAudit({ req, action: 'LIBRARY_FINE_PAID', entityType: 'LibraryIssue', entityId: issue._id, details: { fineAmount: issue.fineAmount } });
-  return sendSuccess(res, issue, `Penalty of ₹${issue.fineAmount} marked as PAID.`);
+  await logAudit({
+    req,
+    action: 'LIBRARY_FINE_PAID',
+    entityType: 'LibraryIssue',
+    entityId: issue._id,
+    details: { fineAmount: issue.fineAmount, finePaymentId: issue.finePaymentId },
+  });
+  return sendSuccess(res, issue, `Penalty of ₹${issue.fineAmount} marked as PAID (ID: ${issue.finePaymentId}).`);
 });
 
 export const deleteIssueRecord = asyncHandler(async (req, res) => {
@@ -449,10 +464,14 @@ export const downloadLibrarySlipPdf = asyncHandler(async (req, res) => {
     doc.fillColor('#0F2A4A').font('Helvetica-Bold').fontSize(10).text('TOTAL PENALTY AMOUNT', 72, y + 12);
     doc.fontSize(18).text(`INR ${pen.calculatedFine}/-`, 72, y + 26);
     doc.fontSize(10).text(
-      pen.calculatedFine === 0 ? 'NO PENALTY' : issue.finePaid ? 'STATUS: PAID' : 'STATUS: DUE',
-      330,
-      y + 20,
-      { width: 195, align: 'right' }
+      pen.calculatedFine === 0
+        ? 'NO PENALTY'
+        : issue.finePaid
+        ? `STATUS: PAID${issue.finePaymentId ? `\nID: ${issue.finePaymentId}` : ''}`
+        : 'STATUS: DUE',
+      300,
+      y + 14,
+      { width: 225, align: 'right' }
     );
 
     y += 78;

@@ -289,6 +289,8 @@ router.put('/fee-system/structures/:id', authenticate, authorize('super_admin', 
 router.delete('/fee-system/structures/:id', authenticate, authorize('super_admin', 'accountant'), feeSysCtrl.deleteFeeStructure);
 router.post('/fee-system/structures/:id/generate-ledgers', authenticate, authorize('super_admin', 'accountant'), feeSysCtrl.generateClassLedgers);
 router.get('/fee-system/ledgers', authenticate, authorize('super_admin', 'accountant', 'student', 'parent'), feeSysCtrl.listFeeLedgers);
+router.get('/fee-system/transactions', authenticate, authorize('super_admin', 'accountant'), feeSysCtrl.listAllTransactions);
+router.get('/fee-system/verify-payment/:code', authenticate, authorize('super_admin', 'accountant', 'librarian'), feeSysCtrl.verifyPaymentById);
 router.get('/fee-system/export-excel', authenticate, authorize('super_admin', 'accountant'), feeSysCtrl.exportFeeReportExcel);
 router.post('/fee-system/ledgers/:id/pay', authenticate, authorize('super_admin', 'accountant'), feeSysCtrl.recordInstallmentPayment);
 router.patch('/fee-system/ledgers/:id/discount', authenticate, authorize('super_admin', 'accountant'), feeSysCtrl.updateLedgerDiscount);

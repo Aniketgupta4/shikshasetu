@@ -2,6 +2,7 @@ import { FeeRecord, School } from '../models/index.js';
 import { ApiError } from '../utils/ApiError.js';
 import { sendSuccess } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { generateReceiptNumber } from '../utils/paymentId.js';
 
 async function ensureFeeEnabled(schoolId) {
   const school = await School.findById(schoolId).select('settings.feeModuleEnabled').lean();
@@ -39,7 +40,7 @@ export const recordFeePayment = asyncHandler(async (req, res) => {
   if (!rec) throw new ApiError(404, 'Fee record not found.');
   rec.paidAmount = Math.min(rec.amount, (rec.paidAmount || 0) + Number(req.body.amount || 0));
   rec.paymentMethod = req.body.paymentMethod || 'Cash';
-  rec.receiptNumber = `SS-RCP-${Date.now().toString().slice(-6)}`;
+  rec.receiptNumber = generateReceiptNumber('RCP');
   rec.paidAt = new Date();
   rec.status = rec.paidAmount >= rec.amount ? 'Paid' : 'Partial';
   await rec.save();

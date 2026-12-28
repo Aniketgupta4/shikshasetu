@@ -17,6 +17,9 @@ import {
   Download,
   RefreshCw,
   RotateCcw,
+  ShieldCheck,
+  Copy,
+  ReceiptText,
 } from 'lucide-react';
 import { api, getApiError } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -71,14 +74,23 @@ export const FeesManagementPage: React.FC = () => {
   const toast = useToast();
   const isAdmin = user?.role === 'super_admin' || user?.role === 'accountant';
 
-  const [tab, setTab] = useState<'ledgers' | 'structures'>('ledgers');
+  const [tab, setTab] = useState<'ledgers' | 'structures' | 'transactions'>('ledgers');
   const [ledgers, setLedgers] = useState<any[]>([]);
+  const [transactions, setTransactions] = useState<any[]>([]);
+  const [txSearch, setTxSearch] = useState('');
   const [summary, setSummary] = useState<any>({});
   const [structures, setStructures] = useState<any[]>([]);
   const [classes, setClasses] = useState<any[]>([]);
   const [sessions, setSessions] = useState<any[]>([]);
   const [filters, setFilters] = useState({ classId: '', status: 'All', search: '' });
   const [historyOpen, setHistoryOpen] = useState(false);
+
+  // Verify Payment ID Modal
+  const [verifyOpen, setVerifyOpen] = useState(false);
+  const [verifyCode, setVerifyCode] = useState('');
+  const [verifyLoading, setVerifyLoading] = useState(false);
+  const [verifyResult, setVerifyResult] = useState<any | null>(null);
+  const [verifyError, setVerifyError] = useState('');
 
   // Create / Edit Class Fee Structure Modal
   const [structModal, setStructModal] = useState(false);
@@ -128,14 +140,18 @@ export const FeesManagementPage: React.FC = () => {
         setDetailTarget(refreshed || null);
       }
       if (isAdmin) {
-        const sRes = await api.get('/fee-system/structures');
+        const [sRes, tRes] = await Promise.all([
+          api.get('/fee-system/structures'),
+          api.get('/fee-system/transactions', { params: { search: txSearch || undefined } }),
+        ]);
         setStructures(sRes.data.data || []);
+        setTransactions(tRes.data.data || []);
       }
     } catch (err) {
       toast.error(getApiError(err));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters, isAdmin, toast]);
+  }, [filters, txSearch, isAdmin, toast]);
 
   useEffect(() => {
     load();
@@ -153,6 +169,28 @@ export const FeesManagementPage: React.FC = () => {
   }, [isAdmin]);
 
   const ledgerPage = useClientPagination(ledgers, 12);
+  const txPage = useClientPagination(transactions, 15);
+
+  const copyText = (val: string) => {
+    navigator.clipboard?.writeText(val);
+    toast.success(hi ? `कॉपी किया गया: ${val}` : `Copied: ${val}`);
+  };
+
+  const handleVerifyPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!verifyCode.trim()) return;
+    setVerifyLoading(true);
+    setVerifyResult(null);
+    setVerifyError('');
+    try {
+      const { data } = await api.get(`/fee-system/verify-payment/${encodeURIComponent(verifyCode.trim())}`);
+      setVerifyResult(data.data);
+    } catch (err) {
+      setVerifyError(getApiError(err));
+    } finally {
+      setVerifyLoading(false);
+    }
+  };
 
   const totalHeadsAmount = structForm.feeHeads.reduce((s, h) => s + (Math.round(Number(h.amount)) || 0), 0);
   const totalInstallmentsAmount = structForm.installments.reduce((s, i) => s + (Math.round(Number(i.amount)) || 0), 0);
@@ -516,6 +554,12 @@ export const FeesManagementPage: React.FC = () => {
                       <div key={p._id} className="p-3 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
                         <div>
                           <p className="font-bold text-navy-900">₹{Number(p.amount).toLocaleString('en-IN')} — {p.installmentLabel}</p>
+                          <p className="text-[11px] font-mono font-semibold text-orange-700 mt-0.5">
+                            Payment ID: {p.paymentId || p.receiptNumber}
+                            <button type="button" onClick={() => copyText(p.paymentId || p.receiptNumber)} className="ml-1.5 text-slate-400 hover:text-orange-600 cursor-pointer" title="Copy ID">
+                              <Copy className="w-3 h-3 inline" />
+                            </button>
+                          </p>
                           <p className="text-[11px] text-slate-500">{p.receiptNumber} • {p.paymentMode} • {formatDate(p.paidAt)}</p>
                         </div>
                         <Button size="sm" variant="outline" onClick={() => downloadProtectedFile(`/fee-system/ledgers/${l._id}/receipt/${p._id}/pdf`, `Receipt-${p.receiptNumber}.pdf`)}>
@@ -547,6 +591,9 @@ export const FeesManagementPage: React.FC = () => {
         }
         actions={
           <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" onClick={() => { setVerifyOpen(true); setVerifyResult(null); setVerifyError(''); }}>
+              <ShieldCheck className="w-4 h-4 text-emerald-600" /> {hi ? 'Payment ID जाँचें' : 'Verify Payment ID'}
+            </Button>
             <Button
               size="sm"
               variant="outline"
@@ -610,6 +657,9 @@ export const FeesManagementPage: React.FC = () => {
         </button>
         <button type="button" onClick={() => setTab('ledgers')} className={`px-4 py-2 rounded-lg text-xs font-bold cursor-pointer ${tab === 'ledgers' ? 'bg-orange-600 text-white' : 'bg-white border border-slate-200 text-slate-700 hover:bg-orange-50'}`}>
           <IndianRupee className="w-3.5 h-3.5 inline mr-1" /> {hi ? 'विद्यार्थी शुल्क संग्रह' : 'Student Fee Ledgers'} ({ledgers.length})
+        </button>
+        <button type="button" onClick={() => setTab('transactions')} className={`px-4 py-2 rounded-lg text-xs font-bold cursor-pointer ${tab === 'transactions' ? 'bg-orange-600 text-white' : 'bg-white border border-slate-200 text-slate-700 hover:bg-orange-50'}`}>
+          <ReceiptText className="w-3.5 h-3.5 inline mr-1" /> {hi ? 'सभी लेनदेन (Unique IDs)' : 'All Transactions'} ({transactions.length})
         </button>
       </div>
 
@@ -710,7 +760,7 @@ export const FeesManagementPage: React.FC = () => {
                   className={`${inputCls} pl-9`}
                   value={filters.search}
                   onChange={(e) => setFilters({ ...filters, search: e.target.value })}
-                  placeholder={hi ? 'छात्र नाम, ID या रोल नंबर खोजें...' : 'Search student name, ID, admission no, or roll...'}
+                  placeholder={hi ? 'छात्र नाम, ID, रोल नंबर या Payment ID खोजें...' : 'Search student, ID, roll, or Payment ID (SS-PAY-...)...'}
                 />
               </div>
               <div className="sm:col-span-3">
@@ -848,6 +898,87 @@ export const FeesManagementPage: React.FC = () => {
               </div>
             )}
             <Pagination page={ledgerPage.page} totalPages={ledgerPage.totalPages} total={ledgerPage.total} onPageChange={ledgerPage.setPage} />
+          </Card>
+        </div>
+      )}
+
+      {/* All Transactions Tab */}
+      {tab === 'transactions' && (
+        <div className="space-y-4">
+          <Card className="p-4">
+            <div className="relative max-w-md">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                className={`${inputCls} pl-9`}
+                value={txSearch}
+                onChange={(e) => setTxSearch(e.target.value)}
+                placeholder={hi ? 'Payment ID, रसीद संख्या, छात्र या UTR खोजें...' : 'Search Payment ID (SS-PAY-...), receipt, student, or UTR...'}
+              />
+            </div>
+          </Card>
+          <Card className="overflow-hidden">
+            {transactions.length === 0 ? (
+              <EmptyState title={hi ? 'अभी कोई भुगतान लेनदेन नहीं है' : 'No payment transactions yet'} />
+            ) : (
+              <div className="ss-table-wrap">
+                <table className="ss-table">
+                  <thead>
+                    <tr>
+                      <th>{hi ? 'यूनिक Payment ID / रसीद' : 'Unique Payment ID / Receipt'}</th>
+                      <th>{hi ? 'विद्यार्थी / कक्षा' : 'Student / Class'}</th>
+                      <th>{hi ? 'किस्त / माध्यम' : 'Installment / Mode'}</th>
+                      <th>{hi ? 'राशि / तिथि' : 'Amount / Date'}</th>
+                      <th>{hi ? 'कार्य' : 'Actions'}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {txPage.pageItems.map((t) => (
+                      <tr key={t._id}>
+                        <td className="text-xs">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono font-bold text-orange-700 bg-orange-50 border border-orange-200 px-2 py-0.5 rounded">
+                              {t.paymentId}
+                            </span>
+                            <button type="button" onClick={() => copyText(t.paymentId)} className="text-slate-400 hover:text-orange-600 cursor-pointer" title="Copy Payment ID">
+                              <Copy className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                          <p className="text-[10.5px] text-slate-500 mt-0.5">Rcpt: {t.receiptNumber}</p>
+                        </td>
+                        <td className="text-xs">
+                          <p className="font-bold text-navy-900">{t.studentName}</p>
+                          <p className="text-[11px] text-slate-500">{t.className} {t.rollNumber ? `(Roll #${t.rollNumber})` : ''} • {t.studentId}</p>
+                        </td>
+                        <td className="text-xs">
+                          <p className="font-semibold text-slate-800">{t.installmentLabel}</p>
+                          <p className="text-[11px] text-slate-500">{t.paymentMode}{t.referenceNo ? ` • ${t.referenceNo}` : ''}</p>
+                        </td>
+                        <td className="text-xs">
+                          <p className="font-extrabold text-emerald-700">₹{Number(t.amount).toLocaleString('en-IN')}</p>
+                          <p className="text-[11px] text-slate-500">{formatDate(t.paidAt)}{t.recordedByName ? ` • ${t.recordedByName}` : ''}</p>
+                        </td>
+                        <td>
+                          <div className="flex items-center gap-1.5">
+                            <Button size="sm" variant="outline" onClick={() => downloadProtectedFile(`/fee-system/ledgers/${t.ledgerId}/receipt/${t._id}/pdf`, `Receipt-${t.receiptNumber}.pdf`)}>
+                              <FileDown className="w-3.5 h-3.5" /> PDF
+                            </Button>
+                            <button
+                              type="button"
+                              onClick={() => reversePaymentEntry(t.ledgerId, t._id, t.receiptNumber)}
+                              title={hi ? 'रसीद रद्द करें' : 'Reverse Payment'}
+                              className="p-2 rounded-full border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <Pagination page={txPage.page} totalPages={txPage.totalPages} total={txPage.total} onPageChange={txPage.setPage} />
           </Card>
         </div>
       )}
@@ -1400,6 +1531,12 @@ export const FeesManagementPage: React.FC = () => {
                   <div key={p._id} className="p-3 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div>
                       <p className="font-bold text-navy-900">₹{Number(p.amount).toLocaleString('en-IN')} — {p.installmentLabel}</p>
+                      <p className="text-[11px] font-mono font-semibold text-orange-700 mt-0.5 flex items-center gap-1">
+                        {p.paymentId || p.receiptNumber}
+                        <button type="button" onClick={() => copyText(p.paymentId || p.receiptNumber)} className="text-slate-400 hover:text-orange-600 cursor-pointer" title="Copy Payment ID">
+                          <Copy className="w-3 h-3" />
+                        </button>
+                      </p>
                       <p className="text-[11px] text-slate-500">
                         {p.receiptNumber} • {p.paymentMode}{p.referenceNo ? ` (${p.referenceNo})` : ''} • {formatDate(p.paidAt)}
                       </p>
@@ -1424,6 +1561,78 @@ export const FeesManagementPage: React.FC = () => {
             )}
           </div>
         )}
+      </Modal>
+
+      {/* Verify Payment ID Modal */}
+      <Modal
+        open={verifyOpen}
+        onClose={() => setVerifyOpen(false)}
+        title={hi ? 'Payment ID सत्यापन (Fee & Library)' : 'Verify Unique Payment ID (Fee & Library)'}
+        maxWidthClass="max-w-md"
+      >
+        <form onSubmit={handleVerifyPayment} className="space-y-4">
+          <p className="text-xs text-slate-600">
+            {hi
+              ? 'कोई भी Fee Payment ID (SS-PAY-...), Receipt No (SS-FEE-...) या Library Penalty Payment ID (SS-LIBPAY-...) दर्ज कर तुरंत सत्यापित करें।'
+              : 'Enter any Fee Payment ID (SS-PAY-...), Receipt No (SS-FEE-...), or Library Fine Payment ID (SS-LIBPAY-...) to verify authenticity.'}
+          </p>
+          <div className="flex gap-2">
+            <input
+              className={`${inputCls} font-mono uppercase`}
+              placeholder="SS-PAY-20261228-XXXXXX"
+              value={verifyCode}
+              onChange={(e) => setVerifyCode(e.target.value)}
+            />
+            <Button type="submit" size="sm" disabled={verifyLoading}>
+              {verifyLoading ? '...' : hi ? 'जाँचें' : 'Verify'}
+            </Button>
+          </div>
+          {verifyError && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">
+              {verifyError}
+            </div>
+          )}
+          {verifyResult && (
+            <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 space-y-2 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1 font-extrabold text-emerald-800">
+                  <ShieldCheck className="w-4 h-4" /> {hi ? 'सत्यापित भुगतान ✓' : 'VERIFIED PAYMENT ✓'}
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-white text-emerald-700 font-bold border border-emerald-200 text-[10px] uppercase">
+                  {verifyResult.type === 'library_fine' ? 'Library Fine' : 'School Fee'}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 pt-1 text-[11.5px]">
+                <span className="text-slate-600">Payment ID:</span>
+                <strong className="font-mono text-navy-900">{verifyResult.paymentId}</strong>
+                <span className="text-slate-600">Receipt No:</span>
+                <strong className="text-navy-900">{verifyResult.receiptNumber}</strong>
+                <span className="text-slate-600">Student:</span>
+                <strong className="text-navy-900">{verifyResult.studentName} ({verifyResult.className})</strong>
+                <span className="text-slate-600">Amount:</span>
+                <strong className="text-emerald-800">₹{Number(verifyResult.amount).toLocaleString('en-IN')}</strong>
+                <span className="text-slate-600">Toward:</span>
+                <strong className="text-navy-900">{verifyResult.installmentLabel}</strong>
+                <span className="text-slate-600">Mode / Date:</span>
+                <strong className="text-navy-900">{verifyResult.paymentMode} • {formatDate(verifyResult.paidAt)}</strong>
+                <span className="text-slate-600">Recorded By:</span>
+                <strong className="text-navy-900">{verifyResult.recordedByName}</strong>
+              </div>
+              {verifyResult.type === 'fee' && verifyResult.ledgerId && (
+                <div className="pt-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => downloadProtectedFile(`/fee-system/ledgers/${verifyResult.ledgerId}/receipt/${verifyResult.paymentObjectId}/pdf`, `Receipt-${verifyResult.receiptNumber}.pdf`)}
+                  >
+                    <FileDown className="w-3.5 h-3.5" /> {hi ? 'रसीद PDF डाउनलोड करें' : 'Download Receipt PDF'}
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+        </form>
       </Modal>
 
       <HistoryModal open={historyOpen} onClose={() => setHistoryOpen(false)} entityType="FeeLedger" title={hi ? 'शुल्क लेनदेन इतिहास' : 'Fee Payments History'} />

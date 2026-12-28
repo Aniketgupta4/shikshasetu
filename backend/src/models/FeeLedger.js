@@ -13,7 +13,8 @@ const ledgerInstallmentSchema = new mongoose.Schema(
 
 const paymentTxnSchema = new mongoose.Schema(
   {
-    receiptNumber: { type: String, required: true },
+    paymentId: { type: String, required: true, trim: true },
+    receiptNumber: { type: String, required: true, trim: true },
     installmentLabel: { type: String, default: 'General' },
     amount: { type: Number, required: true, min: 1 },
     paymentMode: {
@@ -57,5 +58,6 @@ const feeLedgerSchema = new mongoose.Schema(
 );
 
 feeLedgerSchema.index({ schoolId: 1, sessionId: 1, studentId: 1 }, { unique: true });
+feeLedgerSchema.index({ 'payments.paymentId': 1 }, { unique: true, sparse: true });
 
 export default mongoose.model('FeeLedger', feeLedgerSchema);
