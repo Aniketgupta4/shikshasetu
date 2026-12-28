@@ -35,6 +35,11 @@ export const getPublicCmsPayload = asyncHandler(async (_req, res) => {
   if (!school) throw new ApiError(404, 'No active school configured.');
   const sid = school._id;
 
+  // Strictly restrict public homepage tests & results to Headmaster (super_admin) only
+  const { User } = await import('../models/index.js');
+  const headmasterUsers = await User.find({ schoolId: sid, role: 'super_admin' }).select('_id').lean();
+  const headmasterIds = headmasterUsers.map((u) => u._id);
+
   const [
     homepage,
     principal,
@@ -88,6 +93,7 @@ export const getPublicCmsPayload = asyncHandler(async (_req, res) => {
       schoolId: sid,
       status: { $in: ['scheduled', 'published'] },
       isFeaturedOnHomepage: true,
+      createdBy: { $in: headmasterIds },
     })
       .populate('classId', 'name')
       .populate('subjectId', 'name')

@@ -187,7 +187,8 @@ export const createOnlineTest = asyncHandler(async (req, res) => {
   });
 
   await logAudit({ req, action: 'ONLINE_TEST_CREATED', entityType: 'OnlineTest', entityId: test._id, details: { title: test.title, status: test.status } });
-  if (test.status === 'published' || test.status === 'scheduled') {
+  // Only Headmaster global/featured tests create PUBLIC homepage popups
+  if (req.user.role === 'super_admin' && test.isFeaturedOnHomepage && (test.status === 'published' || test.status === 'scheduled')) {
     const isLive = new Date(test.startTime) <= new Date() && new Date(test.endTime) >= new Date();
     await upsertAutoPopup({
       schoolId: req.schoolId,
@@ -494,23 +495,26 @@ export const publishTestResults = asyncHandler(async (req, res) => {
   });
 
   await logAudit({ req, action: 'ONLINE_TEST_RESULTS_PUBLISHED', entityType: 'OnlineTest', entityId: test._id, details: { count: resUpd.modifiedCount } });
-  await upsertAutoPopup({
-    schoolId: req.schoolId,
-    sourceKey: `online_test_result:${test._id}`,
-    data: {
-      category: 'Examination Result Declared',
-      title: `Result Declared: ${test.title}`,
-      titleHi: test.titleHi ? `परिणाम घोषित: ${test.titleHi}` : '',
-      description: `Results for "${test.title}" have been officially declared. Log in securely as a student or parent to check your marks and download the PDF report card.`,
-      priority: 'Important',
-      metaInfo: `Declared: ${new Date().toLocaleDateString('en-IN')}`,
-      eventDate: new Date(),
-      actionLabel: 'Check Your Result',
-      actionLink: '/login',
-      expiresAt: new Date(Date.now() + 14 * 86400000),
-      createdBy: req.user._id,
-    },
-  });
+  // Only Headmaster global/featured tests announce results as PUBLIC homepage popups
+  if (req.user.role === 'super_admin' && test.isFeaturedOnHomepage) {
+    await upsertAutoPopup({
+      schoolId: req.schoolId,
+      sourceKey: `online_test_result:${test._id}`,
+      data: {
+        category: 'Examination Result Declared',
+        title: `Result Declared: ${test.title}`,
+        titleHi: test.titleHi ? `परिणाम घोषित: ${test.titleHi}` : '',
+        description: `Results for "${test.title}" have been officially declared. Log in securely as a student or parent to check your marks and download the PDF report card.`,
+        priority: 'Important',
+        metaInfo: `Declared: ${new Date().toLocaleDateString('en-IN')}`,
+        eventDate: new Date(),
+        actionLabel: 'Check Your Result',
+        actionLink: '/login',
+        expiresAt: new Date(Date.now() + 14 * 86400000),
+        createdBy: req.user._id,
+      },
+    });
+  }
   return sendSuccess(res, { publishedCount: resUpd.modifiedCount }, 'Online examination results published!');
 });
 
